@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ItemForm, { emptyAttributes } from '../components/ItemForm'
 import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
-import { db, EDITABLE_FIELDS, type ItemAttributes } from '../db'
+import { db, EDITABLE_FIELDS, newId, type ItemAttributes } from '../db'
 import { resizeImage } from '../images'
 
 export default function AddItems() {
@@ -27,7 +27,7 @@ export default function AddItems() {
     setSaving(true)
     try {
       await db.items.add({
-        id: crypto.randomUUID(),
+        id: newId(),
         images: { cutout: photo, thumbnail: await resizeImage(photo, 256) },
         ...attrs,
         style_scores: {},

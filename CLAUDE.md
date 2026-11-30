@@ -115,10 +115,10 @@ Repo skeleton (`app/`: Vite 8 + React 19 + TS + Tailwind v4 + vite-plugin-pwa, H
 4. Thumbnails fall back to JPEG where the browser cannot encode WebP (older iOS Safari).
 5. `@playwright/test` is a dev dependency, run against the system Google Chrome (`/usr/bin/google-chrome`); no browser download.
 
-### Pending small fixes
-- `crypto.randomUUID()` fallback (unavailable in non-secure contexts, e.g. phone over plain HTTP LAN).
-- Vite `server.allowedHosts` include `".ts.net"` (Tailscale hostnames).
-- `make preview` target (build + `vite preview --host`).
+### Small fixes: done
+- `newId()` in `app/src/db.ts`: `crypto.randomUUID()` with `getRandomValues` fallback for non-secure contexts (tested in `db.test.ts`).
+- Vite `server`/`preview.allowedHosts` include `".ts.net"`.
+- `make preview` (build + `vite preview --host`).
 
 ### Next
 Phase 2: processor service (`/process`, `/health`), upload queue, review screen, measured timings. Models to download: BiRefNet (~1 GB) and marqo-fashionSigLIP (~0.8 GB), both under the 5 GB limit.
