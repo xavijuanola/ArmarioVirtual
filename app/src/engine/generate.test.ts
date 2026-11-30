@@ -5,6 +5,7 @@ import { outfitViolations, slotOf, type EngineItem } from './rules'
 import { DEFAULT_STYLES, styleByName, type StyleDef } from './styles'
 import { item, W, WARDROBE } from './test-fixtures'
 
+const IN_CI = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CI
 const S = (name: string) => styleByName(DEFAULT_STYLES, name) as StyleDef
 const byId = new Map(WARDROBE.map((i) => [i.id, i]))
 const itemsOf = (ids: string[]) => ids.map((id) => byId.get(id)!)
@@ -114,7 +115,8 @@ describe('generate', () => {
       const ms = performance.now() - t
       console.log(`generate: 300 items, ${styles.length} style(s) -> ${outfits.length} outfits in ${ms.toFixed(0)} ms`)
       expect(outfits.length).toBe(5)
-      expect(ms).toBeLessThan(200) // phones are ~2x slower than this machine; budget there is 500 ms
+      // Spec budget is 500 ms on a phone. Locally (fast PC) keep a tighter bound; CI runners are slower.
+      expect(ms).toBeLessThan(IN_CI ? 500 : 200)
     }
   })
 })
