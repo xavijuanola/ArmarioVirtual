@@ -1,19 +1,39 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 
-export function useObjectUrl(blob: Blob | undefined): string | undefined {
+/**
+ * Object URL for a Blob. iOS Safari intermittently fails to load object URLs of Blobs read from
+ * IndexedDB ("?" image), so the bytes are first copied into an in-memory Blob. `retry` re-creates it.
+ */
+export function useObjectUrl(blob: Blob | undefined): [string | undefined, () => void] {
   const [url, setUrl] = useState<string>()
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!blob) return setUrl(undefined)
-    const u = URL.createObjectURL(blob)
-    setUrl(u)
-    return () => URL.revokeObjectURL(u)
-  }, [blob])
-  return url
+    let u: string | undefined
+    let cancelled = false
+    blob
+      .arrayBuffer()
+      .then((buf) => {
+        if (cancelled) return
+        u = URL.createObjectURL(new Blob([buf], { type: blob.type }))
+        setUrl(u)
+      })
+      .catch(() => !cancelled && setUrl(undefined))
+    return () => {
+      cancelled = true
+      if (u) URL.revokeObjectURL(u)
+    }
+  }, [blob, attempt])
+  return [url, () => setAttempt((a) => (a < 3 ? a + 1 : a))]
 }
 
 export function BlobImage({ blob, className, alt = '', style }: { blob?: Blob; className?: string; alt?: string; style?: CSSProperties }) {
-  const url = useObjectUrl(blob)
-  return url ? <img src={url} alt={alt} className={className} style={style} /> : <div className={className} style={style} />
+  const [url, retry] = useObjectUrl(blob)
+  return url ? (
+    <img src={url} alt={alt} className={className} style={style} draggable={false} onError={retry} />
+  ) : (
+    <div className={className} style={style} />
+  )
 }
 
 export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
