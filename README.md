@@ -128,6 +128,11 @@ make user-remove NAME=mama     # revoke
 2. They open the app URL, install it (section 5) and paste the connection code in Ajustes → PC.
 3. Tailscale only needs to be on when adding clothes or mirror photos; browsing and outfit proposals work offline.
 
+If the installed app says "PC no disponible" while the same address works in Safari (iPhone): turn off
+"Limitar rastreo de dirección IP" (Wi-Fi network and Datos móviles) and iCloud Relay privado, make sure the Tailscale
+app is connected with "Use Tailscale DNS" on, then close the app completely and open it again (twice, so it picks up
+updates). The `*.ts.net` name only resolves through Tailscale's DNS. The message in brackets is the browser's reason.
+
 Each person gets their own token and their own backup folder (`processor/data/backups/<name>/`, last 10 each).
 Photos are processed one at a time on the GPU.
 

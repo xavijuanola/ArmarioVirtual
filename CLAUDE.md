@@ -160,4 +160,6 @@ All phases complete.
 - No accounts in the app: each phone keeps its own data. Per-person tokens in `processor/data/users.json` (0600, re-read on change), managed with `make user-add/users/user-code/user-remove`; legacy `ARMARIO_TOKEN` = user "owner". Users: xavi (previous token), mama, pareja.
 - Connection code `armario:<base64url {u,t,n}>` pasted in Ajustes -> PC (iOS home-screen apps do not share storage with Safari, so links would not work).
 - Backups per user (`data/backups/<name>/`, 10 each); `/rescore` requires `item_ids`; `/health` returns `user`.
+- Deployed: https://xavijuanola.github.io/ArmarioVirtual/ (repo github.com/xavijuanola/ArmarioVirtual, branch main, commits use the GitHub noreply email). Users: xavi, carmen, adelina. Processor runs as systemd user service (linger on).
+- iOS installed app showed "PC no disponible" while Safari worked; fixed on the user's side (IP-tracking limit / Private Relay toggles and reopening; exact cause unknown). `*.ts.net` does not resolve on public DNS, only via MagicDNS.
 - Decision: host the app on GitHub Pages (works and updates with the PC off); Tailscale only for the processor. `make service-install` = systemd user unit for the processor on 127.0.0.1:8000.
