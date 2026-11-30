@@ -68,7 +68,10 @@ async function call(path: string, init: RequestInit, timeoutMs: number, cfg = ge
       signal: ctrl.signal,
     })
   } catch (e) {
-    throw new NetworkError((e as Error).name === 'AbortError' ? 'Tiempo de espera agotado' : 'PC no disponible')
+    const err = e as Error
+    // Keep the browser's reason (e.g. "Load failed", "A server with the specified hostname could not be found"):
+    // it tells DNS/VPN problems apart from the PC being off.
+    throw new NetworkError(err.name === 'AbortError' ? 'Tiempo de espera agotado' : `PC no disponible (${err.message || err.name})`)
   } finally {
     clearTimeout(timer)
   }
