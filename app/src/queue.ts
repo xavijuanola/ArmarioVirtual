@@ -2,7 +2,8 @@
 // Health check on app open (and when it comes back to the foreground) and every 60 s while photos are pending.
 import { useSyncExternalStore } from 'react'
 import { db, newId } from './db'
-import { DEFAULT_STYLES } from './engine/styles'
+import { getPrefs, styleTexts } from './prefs'
+import { syncWithPc } from './sync'
 import { resizeImage } from './images'
 import { health, HttpError, NetworkError, processPhoto, type Health } from './processor'
 
@@ -69,11 +70,11 @@ async function drain() {
 
   for (;;) {
     const entry = await db.queue.where('status').equals('pending').first()
-    if (!entry) return
+    if (!entry) break
     await db.queue.update(entry.id, { status: 'processing', error: undefined })
     setStatus({ busy: true, message: 'Procesando…' })
     try {
-      const styles = DEFAULT_STYLES.map(({ name, description }) => ({ name, description }))
+      const styles = styleTexts(getPrefs().styles)
       const result = await processPhoto(entry.id, entry.photo, styles)
       await db.queue.update(entry.id, { status: 'review', result })
       setStatus({ message: 'Conectado' })
@@ -87,6 +88,11 @@ async function drain() {
     } finally {
       setStatus({ busy: false })
     }
+  }
+  try {
+    await syncWithPc()
+  } catch (e) {
+    console.warn('sync with PC failed', e) // retried on the next check
   }
 }
 

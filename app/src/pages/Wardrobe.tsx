@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { usePrefs } from '../prefs'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BlobImage, Chip } from '../components/ui'
 import { db, type Item } from '../db'
 import { itemAllowed } from '../engine/rules'
 import { normalizedStyleScores } from '../engine/score'
-import { DEFAULT_STYLES, styleByName } from '../engine/styles'
+import { styleByName } from '../engine/styles'
 import { CATEGORIES, PALETTE, PALETTE_BY_NAME, PATTERNS, SEASONS, subcategoryLabel, type Category, type Season } from '../taxonomy'
 
 const select = 'min-w-0 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm'
@@ -24,17 +25,19 @@ function searchText(it: Item): string {
 }
 
 export default function Wardrobe() {
+  const { styles } = usePrefs()
   const items = useLiveQuery(() => db.items.orderBy('created_at').reverse().toArray(), [])
   const [category, setCategory] = useState<Category | ''>('')
   const [color, setColor] = useState('')
   const [season, setSeason] = useState<Season | ''>('')
   const [formality, setFormality] = useState(0)
   const [styleName, setStyleName] = useState('')
+  const toReview = useLiveQuery(() => db.queue.where('status').equals('review').count(), [], 0)
   const [q, setQ] = useState('')
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    const style = styleByName(DEFAULT_STYLES, styleName)
+    const style = styleByName(styles, styleName)
     const list = (items ?? []).filter(
       (it) =>
         (!category || it.category === category) &&
@@ -48,13 +51,21 @@ export default function Wardrobe() {
     // Items that fit the style best first (embedding scores, normalized across the wardrobe).
     const fit = normalizedStyleScores(items ?? [], style.name)
     return [...list].sort((a, b) => (fit.get(b.id) ?? 0.5) - (fit.get(a.id) ?? 0.5))
-  }, [items, category, color, season, formality, styleName, q])
+  }, [items, category, color, season, formality, styleName, styles, q])
 
   if (!items) return null
 
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-semibold">Armario</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Armario</h1>
+        <Link to="/add" className="rounded-xl bg-stone-900 px-3 py-2 text-sm font-medium text-white">+ Añadir</Link>
+      </div>
+      {toReview > 0 && (
+        <Link to="/review" className="block rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">
+          {toReview} {toReview === 1 ? 'prenda lista' : 'prendas listas'} para revisar →
+        </Link>
+      )}
       <input
         type="search"
         value={q}
@@ -73,7 +84,7 @@ export default function Wardrobe() {
       <div className="grid grid-cols-2 gap-2">
         <select className={select} value={styleName} onChange={(e) => setStyleName(e.target.value)} aria-label="Estilo">
           <option value="">Estilo</option>
-          {DEFAULT_STYLES.map((s) => <option key={s.name} value={s.name}>{s.label}</option>)}
+          {styles.map((s) => <option key={s.name} value={s.name}>{s.label}</option>)}
         </select>
         <select className={select} value={color} onChange={(e) => setColor(e.target.value)} aria-label="Color">
           <option value="">Color</option>

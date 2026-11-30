@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     # Models are released from VRAM after this many seconds without requests.
     model_idle_seconds: int = 600
     max_upload_mb: int = 30
+    # /explain: local LLM via Ollama.
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen3:8b"
+    ollama_timeout_s: float = 90.0
+    # /backup: snapshots kept in data/backups.
+    max_backups: int = 10
+    max_backup_mb: int = 500
     data_dir: Path = DATA_DIR
 
     @field_validator("allowed_origins", mode="before")

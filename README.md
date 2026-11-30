@@ -27,7 +27,20 @@ Embeddings are stored in `processor/data/embeddings.sqlite`. Models are released
 `ARMARIO_MODEL_IDLE_SECONDS` (default 600) without requests. While loaded they use ~10 GB of VRAM
 (background removal is capped by `ARMARIO_REMBG_GPU_MEM_GB`).
 
-Endpoints: `GET /health`, `POST /process` (multipart: `item_id` UUID, `photo`, optional `styles` JSON).
+Endpoints:
+- `GET /health`
+- `POST /process` (multipart: `item_id` UUID, `photo`, optional `styles` JSON)
+- `POST /rescore` (`{styles, item_ids?}`): new style scores from stored embeddings, no images
+- `POST /explain` (up to 5 outfits as JSON, no images): Spanish explanations from Ollama; only ids that were sent are accepted
+- `POST /backup` (multipart `snapshot` .zip): kept in `processor/data/backups/` (newest `ARMARIO_MAX_BACKUPS`, default 10)
+
+Explanations need Ollama with the model from `ARMARIO_OLLAMA_MODEL` (default `qwen3:8b`, ~5.2 GB):
+
+```sh
+ollama pull qwen3:8b
+```
+
+Without Ollama the app keeps its own template explanations.
 If `ARMARIO_TOKEN` is set, requests must send it as the `X-Armario-Token` header (set it in the app under Ajustes → PC).
 
 Measured on an RTX 4090 with a 12 MP photo: ~0.55 s per item with models loaded; ~8.5 s for the first item

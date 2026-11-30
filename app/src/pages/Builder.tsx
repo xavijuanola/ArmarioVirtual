@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { usePrefs } from '../prefs'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import OutfitCanvas from '../components/OutfitCanvas'
@@ -8,7 +9,7 @@ import { BlobImage, btnPrimary, Field } from '../components/ui'
 import { db, newId, type Item } from '../db'
 import { itemAllowed, slotOf } from '../engine/rules'
 import { scoreOutfit } from '../engine/score'
-import { DEFAULT_STYLES, styleByName, type Slot } from '../engine/styles'
+import { styleByName, type Slot } from '../engine/styles'
 import { subcategoryLabel } from '../taxonomy'
 
 const SLOTS: { slot: Slot; label: string; optional?: boolean }[] = [
@@ -22,6 +23,7 @@ const SLOTS: { slot: Slot; label: string; optional?: boolean }[] = [
 
 /** Manual outfit builder: one item per slot, composed on a canvas, scored live. */
 export default function Builder() {
+  const { styles } = usePrefs()
   const navigate = useNavigate()
   const items = useLiveQuery(() => db.items.toArray(), [])
   const [sel, setSel] = useState<Partial<Record<Slot, string>>>({})
@@ -29,7 +31,7 @@ export default function Builder() {
   const [styleName, setStyleName] = useState('casual')
   const [name, setName] = useState('')
   const [occasion, setOccasion] = useState('')
-  const style = styleByName(DEFAULT_STYLES, styleName)!
+  const style = styleByName(styles, styleName)!
 
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items])
   const chosen = Object.values(sel).map((id) => byId.get(id!)).filter((i): i is Item => !!i)

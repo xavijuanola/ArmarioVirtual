@@ -5,6 +5,8 @@ import { exportZip, importZip } from '../backup'
 import { db } from '../db'
 import { getConfig, setConfig } from '../processor'
 import { runQueue, useProcessorStatus } from '../queue'
+import StyleEditor from '../components/StyleEditor'
+import { setPrefs, usePrefs } from '../prefs'
 
 const mb = (n?: number) => (n == null ? '?' : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
@@ -25,6 +27,7 @@ export default function Settings() {
     return byStatus
   })
   const pc = useProcessorStatus()
+  const prefs = usePrefs()
   const [cfg, setCfg] = useState(getConfig)
   const saveCfg = () => { setConfig(cfg); setCfg(getConfig()); void runQueue() }
 
@@ -120,7 +123,26 @@ export default function Settings() {
       </section>
 
       <section className="space-y-3 rounded-2xl bg-white p-4">
+        <h2 className="font-medium">Estilos</h2>
+        <StyleEditor />
+      </section>
+
+      <section className="space-y-2 rounded-2xl bg-white p-4">
+        <h2 className="font-medium">Propuestas</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="flex-1 text-stone-600">No repetir prendas puestas en los últimos</span>
+          <input type="number" min={0} max={60} className="w-16 rounded-lg border border-stone-300 p-1.5 text-center" value={prefs.recencyDays}
+            onChange={(e) => setPrefs({ recencyDays: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })} />
+          <span className="text-stone-600">días</span>
+        </label>
+      </section>
+
+      <section className="space-y-3 rounded-2xl bg-white p-4">
         <h2 className="font-medium">Copia de seguridad</h2>
+        <p className="text-xs text-stone-500">
+          Con el PC conectado se guarda una copia automática en el PC cada 6 h (se conservan 10).
+          {prefs.lastBackupAt && ` Última: ${new Date(prefs.lastBackupAt).toLocaleString('es-ES')}.`}
+        </p>
         <div className="grid grid-cols-2 gap-3">
           <button className={btnPrimary} disabled={busy} onClick={() => run(async () => { await exportZip(); return 'Copia exportada.' })}>
             Exportar .zip

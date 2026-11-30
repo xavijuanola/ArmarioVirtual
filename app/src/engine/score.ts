@@ -8,7 +8,9 @@ export interface WearEntry { item_ids: string[]; date: string } // YYYY-MM-DD
 export interface ScoreContext extends OutfitContext {
   /** Whole wardrobe, to min-max normalize style_scores per style. Defaults to the outfit items. */
   wardrobe?: EngineItem[]
-  wearLog?: WearEntry[]
+  /** Precomputed normalizedStyleScores(wardrobe, style) — the generator passes it to avoid recomputing. */
+  styleNorm?: Map<string, number>
+  wearLog?: WearEntry[] | Map<string, string> // entries, or item id -> last worn date
   today?: string // YYYY-MM-DD
   recencyDays?: number
   /** Learned preference 0..1 (Phase 4); undefined = not enough feedback yet. */
@@ -37,9 +39,14 @@ export function normalizedStyleScores(wardrobe: EngineItem[], style: string): Ma
 const DAY_MS = 86_400_000
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS)
 
-export function recencyValue(items: EngineItem[], wearLog: WearEntry[], today: string, days: number): number {
+export function lastWornMap(wearLog: WearEntry[]): Map<string, string> {
   const lastWorn = new Map<string, string>()
   for (const w of wearLog) for (const id of w.item_ids) if (!lastWorn.has(id) || lastWorn.get(id)! < w.date) lastWorn.set(id, w.date)
+  return lastWorn
+}
+
+export function recencyValue(items: EngineItem[], wearLog: WearEntry[] | Map<string, string>, today: string, days: number): number {
+  const lastWorn = wearLog instanceof Map ? wearLog : lastWornMap(wearLog)
   const penalties = items.map((i) => {
     const d = lastWorn.has(i.id) ? daysBetween(lastWorn.get(i.id)!, today) : Infinity
     return d < days ? (days - d) / days : 0
@@ -61,7 +68,7 @@ export function scoreOutfit(items: EngineItem[], ctx: ScoreContext = {}): Outfit
 
   let stylePending = false
   if (ctx.style) {
-    const norm = normalizedStyleScores(ctx.wardrobe ?? items, ctx.style.name)
+    const norm = ctx.styleNorm ?? normalizedStyleScores(ctx.wardrobe ?? items, ctx.style.name)
     const vals = items.map((i) => norm.get(i.id)).filter((v): v is number => v !== undefined)
     if (vals.length) {
       components.style = { value: vals.reduce((a, b) => a + b, 0) / vals.length, weight: W.style * ctx.style.style_score_weight }

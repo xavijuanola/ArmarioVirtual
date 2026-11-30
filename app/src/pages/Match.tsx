@@ -1,20 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { usePrefs } from '../prefs'
 import { useMemo, useState } from 'react'
 import ScoreCard from '../components/ScoreCard'
 import StyleChips from '../components/StyleChips'
 import { BlobImage, Chip } from '../components/ui'
 import { db } from '../db'
 import { scoreOutfit } from '../engine/score'
-import { DEFAULT_STYLES, styleByName } from '../engine/styles'
+import { styleByName } from '../engine/styles'
 import { CATEGORIES, subcategoryLabel, type Category } from '../taxonomy'
 
 /** "¿Combina?": pick 2+ items (optionally a style) and get a score + explanation. Fully offline. */
 export default function Match() {
+  const { styles } = usePrefs()
   const items = useLiveQuery(() => db.items.orderBy('created_at').reverse().toArray(), [])
   const [picked, setPicked] = useState<string[]>([])
   const [styleName, setStyleName] = useState('')
   const [category, setCategory] = useState<Category | ''>('')
-  const style = styleByName(DEFAULT_STYLES, styleName)
+  const style = styleByName(styles, styleName)
 
   const chosen = useMemo(() => (items ?? []).filter((i) => picked.includes(i.id)), [items, picked])
   const result = useMemo(

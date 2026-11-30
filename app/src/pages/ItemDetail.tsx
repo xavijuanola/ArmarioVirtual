@@ -33,7 +33,7 @@ export default function ItemDetail() {
   const remove = async () => {
     if (!confirm('¿Eliminar esta prenda? No se puede deshacer.')) return
     await db.items.delete(item.id)
-    navigate('/', { replace: true })
+    navigate('/wardrobe', { replace: true })
   }
 
   return (
@@ -44,6 +44,7 @@ export default function ItemDetail() {
         Puesta {item.times_worn} {item.times_worn === 1 ? 'vez' : 'veces'}
         {item.last_worn && ` · última: ${item.last_worn}`} · añadida {item.created_at.slice(0, 10)}
       </div>
+      <button className={`${btnPrimary} w-full`} onClick={() => navigate(`/?lock=${item.id}`)}>Outfits con esta prenda</button>
       <ItemForm value={attrs} onChange={setAttrs} />
       <div className="sticky bottom-20 grid grid-cols-2 gap-3 pt-2">
         <button className={`${btnSecondary} text-red-700`} onClick={remove}>Eliminar</button>

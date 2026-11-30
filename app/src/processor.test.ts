@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editedFields, toProcessedItem, type ProcessResponse } from './processor'
+import { acceptExplanations, editedFields, toProcessedItem, type ProcessResponse } from './processor'
 
 const response: ProcessResponse = {
   item_id: '0b6f1c1e-2f7e-4d9c-9a51-3f5f0c7e9a10',
@@ -44,5 +44,19 @@ describe('editedFields', () => {
       notes: 'Zara',
     }
     expect(editedFields(predicted, reviewed)).toEqual(['subcategory', 'colors', 'notes'])
+  })
+})
+
+describe('acceptExplanations', () => {
+  const A = '0b6f1c1e-2f7e-4d9c-9a51-3f5f0c7e9a10'
+  const sent = [{ id: 'o0', style: 'Casual', occasion: '', items: [{ id: A, category: 'top', subcategory: 'Camisa', colors: ['blanco'], pattern: 'liso', formality: 3 }] }]
+  it('keeps only ids that were sent', () => {
+    expect(acceptExplanations({ o0: 'Bien.', o9: 'Inventado.' }, sent)).toEqual({ o0: 'Bien.' })
+  })
+  it('drops text mentioning unknown ids, non-strings and overlong text', () => {
+    expect(acceptExplanations({ o0: 'Usa 9f9f9f9f-0000-4000-8000-000000000000.' }, sent)).toEqual({})
+    expect(acceptExplanations({ o0: 42 }, sent)).toEqual({})
+    expect(acceptExplanations({ o0: 'x'.repeat(500) }, sent)).toEqual({})
+    expect(acceptExplanations(undefined, sent)).toEqual({})
   })
 })

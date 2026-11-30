@@ -1,10 +1,12 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { db, type Item, type Outfit, type WearLog } from './db'
+import { getPrefs, setPrefs, type Prefs } from './prefs'
 
 export interface Snapshot {
   items: Item[]
   outfits: Outfit[]
   wearlogs: WearLog[]
+  prefs?: Pick<Prefs, 'styles' | 'recencyDays'> // style list + settings (absent in older backups)
 }
 
 const FORMAT = 'armario-backup'
@@ -36,6 +38,7 @@ export async function snapshotToZip(snap: Snapshot): Promise<Uint8Array> {
     items,
     outfits: snap.outfits,
     wearlogs: snap.wearlogs,
+    prefs: snap.prefs,
   }
   files['data.json'] = strToU8(JSON.stringify(data))
   return zipSync(files)
@@ -56,7 +59,7 @@ export function zipToSnapshot(bytes: Uint8Array): Snapshot {
     ...r,
     images: { cutout: blobFor(r.images.cutout), thumbnail: blobFor(r.images.thumbnail) },
   }))
-  return { items, outfits: data.outfits ?? [], wearlogs: data.wearlogs ?? [] }
+  return { items, outfits: data.outfits ?? [], wearlogs: data.wearlogs ?? [], prefs: data.prefs }
 }
 
 export async function readSnapshot(): Promise<Snapshot> {
@@ -64,6 +67,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     items: await db.items.toArray(),
     outfits: await db.outfits.toArray(),
     wearlogs: await db.wearlogs.toArray(),
+    prefs: { styles: getPrefs().styles, recencyDays: getPrefs().recencyDays },
   }))
 }
 
@@ -75,6 +79,7 @@ export async function restoreSnapshot(snap: Snapshot): Promise<void> {
     await db.outfits.bulkAdd(snap.outfits)
     await db.wearlogs.bulkAdd(snap.wearlogs)
   })
+  if (snap.prefs) setPrefs({ styles: snap.prefs.styles, recencyDays: snap.prefs.recencyDays, rescoredHash: undefined })
 }
 
 export async function exportZip(): Promise<void> {

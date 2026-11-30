@@ -34,6 +34,11 @@ class EmbeddingStore:
             row = self._db.execute("SELECT vector FROM embeddings WHERE item_id = ?", (item_id,)).fetchone()
         return None if row is None else np.frombuffer(row[0], dtype=np.float32)
 
+    def all(self) -> dict[str, np.ndarray]:
+        with self._lock:
+            rows = self._db.execute("SELECT item_id, vector FROM embeddings").fetchall()
+        return {r[0]: np.frombuffer(r[1], dtype=np.float32) for r in rows}
+
     def count(self) -> int:
         with self._lock:
             return self._db.execute("SELECT COUNT(*) FROM embeddings").fetchone()[0]

@@ -2,8 +2,10 @@ import hmac
 import json
 import logging
 import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,8 +13,9 @@ from PIL import UnidentifiedImageError
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from .config import Settings, get_settings
+from .explain import SYSTEM, ExplainRequest, ollama_chat, prompt, validate
 from .models import Models
-from .pipeline import process
+from .pipeline import process, style_scores
 from .store import EmbeddingStore
 
 log = logging.getLogger("armario")
@@ -27,12 +30,20 @@ class Style(BaseModel):
 STYLES = TypeAdapter(list[Style])
 
 
-def create_app(settings: Settings | None = None, models=None) -> FastAPI:
+class RescoreRequest(BaseModel):
+    styles: list[Style] = Field(min_length=1, max_length=50)
+    # Only score these items (the ones the phone still has); all stored items when omitted.
+    item_ids: list[str] | None = Field(default=None, max_length=5000)
+
+
+def create_app(settings: Settings | None = None, models=None, chat=None) -> FastAPI:
     """App factory; run with `uvicorn armario_processor.main:create_app --factory`."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = settings or get_settings()
     models = models if models is not None else Models(settings)
     store = EmbeddingStore(settings.data_dir / "embeddings.sqlite")
+    chat = chat or ollama_chat(settings.ollama_url, settings.ollama_model, settings.ollama_timeout_s)
+    backups_dir = settings.data_dir / "backups"
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -95,6 +106,44 @@ def create_app(settings: Settings | None = None, models=None) -> FastAPI:
         log.info("processed %s (%s) in %s ms: %s", item_id, result["source_px"], result["timings_ms"]["total"],
                  json.dumps(result["timings_ms"]))
         return result
+
+    @app.post("/rescore", dependencies=[Depends(require_token)])
+    def rescore(req: RescoreRequest):
+        """New style_scores for stored items, without re-uploading images."""
+        stored = store.all()
+        wanted = stored if req.item_ids is None else {i: stored[i] for i in req.item_ids if i in stored}
+        styles = [s.model_dump() for s in req.styles]
+        return {"scores": {item_id: style_scores(models, emb, styles) for item_id, emb in wanted.items()}}
+
+    @app.post("/explain", dependencies=[Depends(require_token)])
+    def explain(req: ExplainRequest):
+        """Spanish explanations from the local LLM; only ids that were sent survive validation."""
+        t = time.perf_counter()
+        try:
+            raw = chat(SYSTEM, prompt(req))
+        except Exception as e:  # Ollama down or slow: the client keeps its template explanations
+            log.warning("explain failed: %s", e)
+            return {"explanations": {}, "error": "llm_unavailable"}
+        out = validate(raw, req)
+        log.info("explained %d/%d outfits in %.1fs", len(out), len(req.outfits), time.perf_counter() - t)
+        return {"explanations": out}
+
+    @app.post("/backup", dependencies=[Depends(require_token)])
+    def backup(snapshot: UploadFile = File(...)):
+        """Store a full app snapshot (.zip) and keep the newest max_backups."""
+        limit = settings.max_backup_mb * 1024 * 1024
+        data = snapshot.file.read(limit + 1)
+        if len(data) > limit:
+            raise HTTPException(413, f"backup larger than {settings.max_backup_mb} MB")
+        if data[:4] != b"PK\x03\x04":
+            raise HTTPException(415, "backup must be a zip")
+        backups_dir.mkdir(parents=True, exist_ok=True)
+        name = datetime.now().strftime("armario-%Y%m%d-%H%M%S-%f.zip")
+        (backups_dir / name).write_bytes(data)
+        files = sorted(backups_dir.glob("armario-*.zip"))
+        for old in files[: -settings.max_backups]:
+            old.unlink()
+        return {"saved": name, "kept": min(len(files), settings.max_backups), "bytes": len(data)}
 
     return app
 

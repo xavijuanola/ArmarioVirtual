@@ -50,7 +50,7 @@ async function call(path: string, init: RequestInit, timeoutMs: number, cfg = ge
   try {
     res = await fetch(cfg.url + path, {
       ...init,
-      headers: cfg.token ? { 'X-Armario-Token': cfg.token } : {},
+      headers: { ...(init.headers as Record<string, string>), ...(cfg.token ? { 'X-Armario-Token': cfg.token } : {}) },
       signal: ctrl.signal,
     })
   } catch (e) {
@@ -123,4 +123,46 @@ export function editedFields(predicted: ItemAttributes, reviewed: ItemAttributes
   const key = (f: EditableField, a: ItemAttributes) =>
     f === 'colors' ? a.colors.map((c) => c.name).join() : f === 'seasons' ? [...a.seasons].sort().join() : String(a[f])
   return EDITABLE_FIELDS.filter((f) => key(f, predicted) !== key(f, reviewed))
+}
+
+const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
+
+/** New style_scores for items already processed on the PC (no image upload). */
+export async function rescore(styles: { name: string; description: string }[], itemIds: string[]) {
+  const res = await call('/rescore', json({ styles, item_ids: itemIds }), 60_000)
+  return (await res.json()).scores as Record<string, Record<string, number>>
+}
+
+export interface ExplainOutfit {
+  id: string
+  style: string
+  occasion: string
+  items: { id: string; category: string; subcategory: string; colors: string[]; pattern: string; formality: number }[]
+}
+
+/** LLM explanations from the PC. Only ids we sent are accepted (also validated server-side). */
+export async function explainRemote(outfits: ExplainOutfit[]): Promise<Record<string, string>> {
+  const res = await call('/explain', json({ outfits }), 90_000)
+  const got = (await res.json()).explanations as Record<string, unknown>
+  return acceptExplanations(got, outfits)
+}
+
+const UUIDISH = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
+
+export function acceptExplanations(got: Record<string, unknown> | undefined, sent: ExplainOutfit[]): Record<string, string> {
+  const outfitIds = new Set(sent.map((o) => o.id))
+  const known = new Set([...outfitIds, ...sent.flatMap((o) => o.items.map((i) => i.id))])
+  const out: Record<string, string> = {}
+  for (const [id, text] of Object.entries(got ?? {})) {
+    if (!outfitIds.has(id) || typeof text !== 'string' || !text.trim() || text.length > 400) continue
+    if ((text.match(UUIDISH) ?? []).some((m) => !known.has(m.toLowerCase()))) continue
+    out[id] = text.trim()
+  }
+  return out
+}
+
+export async function pushBackup(zip: Uint8Array) {
+  const form = new FormData()
+  form.append('snapshot', new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'armario.zip')
+  return (await call('/backup', { method: 'POST', body: form }, 120_000)).json()
 }

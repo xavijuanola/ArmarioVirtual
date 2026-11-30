@@ -1,14 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { usePrefs } from '../prefs'
 import { useMemo, useState } from 'react'
 import OutfitCanvas from '../components/OutfitCanvas'
 import { BlobImage, Chip } from '../components/ui'
 import { db, logWear, todayISO, type Item } from '../db'
 import { explain } from '../engine/explain'
 import { scoreOutfit } from '../engine/score'
-import { DEFAULT_STYLES, styleByName } from '../engine/styles'
+import { styleByName } from '../engine/styles'
 
 /** Saved outfits, favorites and the wear log. */
 export default function History() {
+  const { styles } = usePrefs()
   const outfits = useLiveQuery(() => db.outfits.orderBy('created_at').reverse().toArray(), [])
   const items = useLiveQuery(() => db.items.toArray(), [])
   const wearlogs = useLiveQuery(() => db.wearlogs.orderBy('date').reverse().toArray(), [])
@@ -19,24 +21,25 @@ export default function History() {
   const today = todayISO()
   const resolve = (ids: string[]) => ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)
   const wornToday = (ids: string[]) => wearlogs.some((w) => w.date === today && w.item_ids.length === ids.length && ids.every((id) => w.item_ids.includes(id)))
-  const list = view === 'favorites' ? outfits.filter((o) => o.favorite) : outfits
+  const kept = outfits.filter((o) => o.rating >= 0) // dislikes only feed the preference model
+  const list = view === 'favorites' ? kept.filter((o) => o.favorite) : kept
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Historial</h1>
       <div className="flex gap-2">
-        <Chip active={view === 'outfits'} onClick={() => setView('outfits')}>Outfits ({outfits.length})</Chip>
+        <Chip active={view === 'outfits'} onClick={() => setView('outfits')}>Outfits ({kept.length})</Chip>
         <Chip active={view === 'favorites'} onClick={() => setView('favorites')}>Favoritos</Chip>
         <Chip active={view === 'log'} onClick={() => setView('log')}>Registro de uso</Chip>
       </div>
 
       {view !== 'log' && (list.length === 0 ? (
-        <p className="text-sm text-stone-500">{view === 'favorites' ? 'Aún no tienes favoritos.' : 'Aún no has guardado outfits. Créalos en la pestaña Outfits.'}</p>
+        <p className="text-sm text-stone-500">{view === 'favorites' ? 'Aún no tienes favoritos.' : 'Aún no tienes outfits. Dale ♥ a los que te gusten en «Para ti».'}</p>
       ) : (
         <div className="grid grid-cols-2 gap-3">
           {list.map((o) => {
             const its = resolve(o.item_ids)
-            const style = styleByName(DEFAULT_STYLES, o.style)
+            const style = styleByName(styles, o.style)
             const r = scoreOutfit(its, { style, complete: true, wardrobe: items })
             const missing = o.item_ids.length - its.length
             return (

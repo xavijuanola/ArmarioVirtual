@@ -35,7 +35,8 @@ export const ENGINE = {
   maxBoldPatterns: 1,
 
   recency: { days: 7 },
-  preference: { minFeedback: 20 },
+  generator: { beamWidth: 80, mixedBeamWidth: 24, maxPerItem: 12, count: 5, maxShared: 2 },
+  preference: { minFeedback: 20, l2: 0.05, epochs: 300, learningRate: 0.3 },
 }
 
 export type EngineConfig = typeof ENGINE

@@ -71,7 +71,7 @@ test('photo waits in the queue while the PC is off, then is processed and review
   await expect(page.getByRole('button', { name: 'Azul marino' })).toHaveClass(/ring-2/) // color from k-means
   await page.getByRole('button', { name: 'Guardar' }).click()
 
-  await page.goto('/#/')
+  await page.goto('/#/wardrobe')
   await expect(page.locator('main img')).toHaveCount(1)
   const item = await page.evaluate(async () => {
     const req = indexedDB.open('armario')

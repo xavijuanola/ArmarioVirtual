@@ -136,5 +136,12 @@ Repo skeleton (`app/`: Vite 8 + React 19 + TS + Tailwind v4 + vite-plugin-pwa, H
 - Queue now sends DEFAULT_STYLES to /process. Items saved before this have empty style_scores -> style "pendiente" until /rescore (Phase 4).
 - Dexie liveQuery caches results: tests that write raw IndexedDB must reload the page.
 
+### Phase 4: done (user-approved changes to the spec)
+- User asked for a Tinder-style endless deck instead of a list of 5, plus a color filter. Main screen `/` = "Para ti" (`pages/ForYou.tsx`): swipe right = like (saved, rating 1), left = dislike (rating -1, hidden from History, feeds the model), "Me lo pongo hoy" = like + wear log. Filters: style or "cualquier estilo" (mixes all), colors (must contain one), locked items (`/?lock=<id>`, also from item detail), temperature, occasion. Wardrobe moved to `/wardrobe` (+ Añadir button there; review badge on the Armario tab).
+- Engine: `generate.ts` (beam search per slot, diverse beam: maxPerItem 12, width 80 / 24 per style when mixing; 300 items: ~50-60 ms in node), `preference.ts` (logistic regression, hashed color-pair and subcategory-pair features + style, trained at >= 20 feedback with both classes).
+- Processor: `/rescore`, `/explain` (Ollama qwen3:8b, `think: false`, JSON schema; client sends Spanish labels, prompt carries no item ids; validated server- and client-side), `/backup` (keeps 10).
+- Client: `prefs.ts` (editable styles + recencyDays in localStorage, included in the .zip backup), `sync.ts` (on each successful health check: rescore when the style list hash changed, backup every 6 h), style editor in Settings (new style based on an existing one, "pendiente" until rescored).
+- Measured: qwen3:8b explains 5 outfits in ~2 s warm (~6 s cold).
+
 ### Next
-Phase 4: generator, feedback, preference model, `/explain`, `/rescore`, style editor, backups.
+Phase 5: PWA polish (installable, offline-first service worker), GitHub Pages workflow, README (setup, Ollama, Tailscale, installing on iOS/Android), offline Playwright test.

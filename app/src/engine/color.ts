@@ -4,7 +4,15 @@ import { ENGINE } from './config'
 
 export interface Lch { L: number; C: number; h: number }
 
+const lchCache = new Map<string, Lch>()
+
 export function hexToLch(hex: string): Lch {
+  let v = lchCache.get(hex)
+  if (!v) lchCache.set(hex, (v = computeLch(hex)))
+  return v
+}
+
+function computeLch(hex: string): Lch {
   const n = parseInt(hex.replace('#', ''), 16)
   const lin = (v: number) => {
     const c = v / 255

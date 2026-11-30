@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom'
 import { db } from './db'
 import Wardrobe from './pages/Wardrobe'
+import ForYou from './pages/ForYou'
 import ItemDetail from './pages/ItemDetail'
 import AddItems from './pages/AddItems'
 import Settings from './pages/Settings'
@@ -10,10 +11,10 @@ import Outfits from './pages/Outfits'
 import History from './pages/History'
 
 const TABS = [
-  { to: '/', label: 'Armario', icon: 'M4 5h16v14H4zM12 5v14' },
+  { to: '/', label: 'Para ti', icon: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
+  { to: '/wardrobe', label: 'Armario', icon: 'M4 5h16v14H4zM12 5v14' },
   { to: '/outfits', label: 'Outfits', icon: 'M8 4l4 2 4-2 4 3-2 3h-2v10H8V10H6L4 7z' },
   { to: '/history', label: 'Historial', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z' },
-  { to: '/add', label: 'Añadir', icon: 'M12 5v14M5 12h14' },
   { to: '/settings', label: 'Ajustes', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2' },
 ]
 
@@ -24,7 +25,8 @@ export default function App() {
       <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
         <main className="flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-24">
           <Routes>
-            <Route path="/" element={<Wardrobe />} />
+            <Route path="/" element={<ForYou />} />
+            <Route path="/wardrobe" element={<Wardrobe />} />
             <Route path="/item/:id" element={<ItemDetail />} />
             <Route path="/add" element={<AddItems />} />
             <Route path="/review" element={<Review />} />
@@ -49,7 +51,7 @@ export default function App() {
                   <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                     <path d={t.icon} />
                   </svg>
-                  {t.to === '/add' && toReview > 0 && (
+                  {t.to === '/wardrobe' && toReview > 0 && (
                     <span className="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-emerald-600 px-1 text-[10px] text-white">
                       {toReview}
                     </span>
