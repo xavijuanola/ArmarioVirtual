@@ -130,5 +130,11 @@ Repo skeleton (`app/`: Vite 8 + React 19 + TS + Tailwind v4 + vite-plugin-pwa, H
 - Measured (RTX 4090, 12 MP synthetic): warm 0.55 s, cold 8.5 s incl. model load.
 - Playwright: `app/playwright.config.ts` + `app/e2e/queue.spec.ts` (`npm run e2e`) spawns the real processor on :8799.
 
+### Phase 3: done
+- Engine (`app/src/engine/`): `styles.ts` (6 defaults; slots top/bottom/shoes/layer/socks/accessory, layer = outerwear or knitwear), `config.ts` (all weights), `color.ts` (LCh harmony; complementary means opposite in LCh, e.g. blue/yellow, not blue/orange), `rules.ts` (hard filters, one reason per item), `score.ts` (components color/style/formality/recency/preference, violations cap at 40 minus 8 per extra), `explain.ts` (Spanish templates). `test-fixtures.ts` = shared hand-built wardrobe.
+- UI: Outfits tab (`/outfits` builder, `/outfits/match` "¿Combina?"), `/history` (outfits, favorites, wear log, "Me lo pongo hoy" via `logWear` in db.ts), style filter in wardrobe. Outfit "tags" use the `occasion` field (data model unchanged).
+- Queue now sends DEFAULT_STYLES to /process. Items saved before this have empty style_scores -> style "pendiente" until /rescore (Phase 4).
+- Dexie liveQuery caches results: tests that write raw IndexedDB must reload the page.
+
 ### Next
-Phase 3: engine (style definitions, filters, scoring, "does this match?"), manual builder, history, with Vitest tests.
+Phase 4: generator, feedback, preference model, `/explain`, `/rescore`, style editor, backups.

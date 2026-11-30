@@ -118,3 +118,17 @@ export function newId(): string {
   const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
+
+/** Local date as YYYY-MM-DD. */
+export const todayISO = () => new Date().toLocaleDateString('sv-SE')
+
+/** "Me lo pongo hoy": log the wear and update each item's counters. */
+export async function logWear(itemIds: string[], date = todayISO()) {
+  await db.transaction('rw', db.wearlogs, db.items, async () => {
+    await db.wearlogs.add({ item_ids: itemIds, date })
+    await db.items.where('id').anyOf(itemIds).modify((it) => {
+      it.times_worn += 1
+      if (!it.last_worn || it.last_worn < date) it.last_worn = date
+    })
+  })
+}

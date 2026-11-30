@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 
 export function useObjectUrl(blob: Blob | undefined): string | undefined {
   const [url, setUrl] = useState<string>()
@@ -11,9 +11,9 @@ export function useObjectUrl(blob: Blob | undefined): string | undefined {
   return url
 }
 
-export function BlobImage({ blob, className, alt = '' }: { blob?: Blob; className?: string; alt?: string }) {
+export function BlobImage({ blob, className, alt = '', style }: { blob?: Blob; className?: string; alt?: string; style?: CSSProperties }) {
   const url = useObjectUrl(blob)
-  return url ? <img src={url} alt={alt} className={className} /> : <div className={className} />
+  return url ? <img src={url} alt={alt} className={className} style={style} /> : <div className={className} style={style} />
 }
 
 export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {

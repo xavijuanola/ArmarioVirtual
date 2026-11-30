@@ -3,6 +3,9 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BlobImage, Chip } from '../components/ui'
 import { db, type Item } from '../db'
+import { itemAllowed } from '../engine/rules'
+import { normalizedStyleScores } from '../engine/score'
+import { DEFAULT_STYLES, styleByName } from '../engine/styles'
 import { CATEGORIES, PALETTE, PALETTE_BY_NAME, PATTERNS, SEASONS, subcategoryLabel, type Category, type Season } from '../taxonomy'
 
 const select = 'min-w-0 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm'
@@ -26,19 +29,26 @@ export default function Wardrobe() {
   const [color, setColor] = useState('')
   const [season, setSeason] = useState<Season | ''>('')
   const [formality, setFormality] = useState(0)
+  const [styleName, setStyleName] = useState('')
   const [q, setQ] = useState('')
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    return (items ?? []).filter(
+    const style = styleByName(DEFAULT_STYLES, styleName)
+    const list = (items ?? []).filter(
       (it) =>
         (!category || it.category === category) &&
         (!color || it.colors.some((c) => c.name === color)) &&
         (!season || it.seasons.includes(season)) &&
         (!formality || it.formality === formality) &&
+        (!style || itemAllowed(it, style)) &&
         (!needle || searchText(it).includes(needle)),
     )
-  }, [items, category, color, season, formality, q])
+    if (!style) return list
+    // Items that fit the style best first (embedding scores, normalized across the wardrobe).
+    const fit = normalizedStyleScores(items ?? [], style.name)
+    return [...list].sort((a, b) => (fit.get(b.id) ?? 0.5) - (fit.get(a.id) ?? 0.5))
+  }, [items, category, color, season, formality, styleName, q])
 
   if (!items) return null
 
@@ -60,7 +70,11 @@ export default function Wardrobe() {
           </Chip>
         ))}
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        <select className={select} value={styleName} onChange={(e) => setStyleName(e.target.value)} aria-label="Estilo">
+          <option value="">Estilo</option>
+          {DEFAULT_STYLES.map((s) => <option key={s.name} value={s.name}>{s.label}</option>)}
+        </select>
         <select className={select} value={color} onChange={(e) => setColor(e.target.value)} aria-label="Color">
           <option value="">Color</option>
           {PALETTE.map((p) => <option key={p.name} value={p.name}>{p.label}</option>)}
