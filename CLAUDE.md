@@ -143,5 +143,10 @@ Repo skeleton (`app/`: Vite 8 + React 19 + TS + Tailwind v4 + vite-plugin-pwa, H
 - Client: `prefs.ts` (editable styles + recencyDays in localStorage, included in the .zip backup), `sync.ts` (on each successful health check: rescore when the style list hash changed, backup every 6 h), style editor in Settings (new style based on an existing one, "pendiente" until rescored).
 - Measured: qwen3:8b explains 5 outfits in ~2 s warm (~6 s cold).
 
+### After Phase 4 (user requests, approved)
+- Outfits tab = Guardados (default) / Crear / ¿Combina?; History = wear log only (one card per day, deletable via `unlogWear`).
+- Mirror photo -> day outfit: `POST /identify` (multipart `photo` + `items` [{id, category}]) segments clothes with `mattmdjaga/segformer_b2_clothes` (109 MB, license "other", ATR-trained; lazy + idle release like the other models), embeds each region with fashionSigLIP and returns top candidates per region (upper -> top/outerwear/knitwear, lower, shoes, hat, scarf, bag) among items the phone sent. ~45 ms warm.
+- Client: queue entries with `kind: 'wear'` (History -> "Foto de hoy"), `/wear/:id` confirmation (preselect only if similarity >= 0.6 and margin >= 0.03 over the 2nd), saved as WearLog with optional `photo` Blob (data model change approved by the user). Backup zip stores wear photos as `images/wear-<id>.webp`.
+
 ### Next
 Phase 5: PWA polish (installable, offline-first service worker), GitHub Pages workflow, README (setup, Ollama, Tailscale, installing on iOS/Android), offline Playwright test.

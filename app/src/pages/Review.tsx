@@ -18,7 +18,7 @@ export default function Review() {
   // /review shows the oldest processed entry; /review/:id a specific one (also unprocessed, for manual tagging).
   const entry = useLiveQuery(
     async () =>
-      (id ? await db.queue.get(id) : (await db.queue.where('status').equals('review').sortBy('created_at'))[0]) ?? null,
+      (id ? await db.queue.get(id) : (await db.queue.where('status').equals('review').filter((e) => e.kind !== 'wear').sortBy('created_at'))[0]) ?? null,
     [id],
   )
   const [attrs, setAttrs] = useState<ItemAttributes>(emptyAttributes)

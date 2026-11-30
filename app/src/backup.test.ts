@@ -48,6 +48,21 @@ describe('backup zip', () => {
     expect([...new Uint8Array(await images.cutout.arrayBuffer())]).toEqual([1, 2, 3])
   })
 
+  it('round-trips wear-log photos and settings', async () => {
+    const photo = new Blob([new Uint8Array([9, 8, 7])], { type: 'image/webp' })
+    const snap: Snapshot = {
+      items: [item('a')],
+      outfits: [],
+      wearlogs: [{ id: 1, item_ids: ['a'], date: '2026-11-29', photo }, { id: 2, item_ids: ['a'], date: '2026-11-30' }],
+      prefs: { styles: [], recencyDays: 5 },
+    }
+    const back = zipToSnapshot(await snapshotToZip(snap))
+    expect(back.wearlogs[1]).toEqual(snap.wearlogs[1])
+    expect(back.wearlogs[0].photo!.type).toBe('image/webp')
+    expect([...new Uint8Array(await back.wearlogs[0].photo!.arrayBuffer())]).toEqual([9, 8, 7])
+    expect(back.prefs).toEqual({ styles: [], recencyDays: 5 })
+  })
+
   it('rejects zips that are not Armario backups', async () => {
     const { zipSync, strToU8 } = await import('fflate')
     expect(() => zipToSnapshot(zipSync({ 'data.json': strToU8('{"format":"x"}') }))).toThrow()

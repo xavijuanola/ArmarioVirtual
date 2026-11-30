@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptExplanations, editedFields, toProcessedItem, type ProcessResponse } from './processor'
+import { acceptExplanations, editedFields, preselected, toIdentified, toProcessedItem, type ProcessResponse } from './processor'
 
 const response: ProcessResponse = {
   item_id: '0b6f1c1e-2f7e-4d9c-9a51-3f5f0c7e9a10',
@@ -58,5 +58,20 @@ describe('acceptExplanations', () => {
     expect(acceptExplanations({ o0: 42 }, sent)).toEqual({})
     expect(acceptExplanations({ o0: 'x'.repeat(500) }, sent)).toEqual({})
     expect(acceptExplanations(undefined, sent)).toEqual({})
+  })
+})
+
+describe('mirror photo identification', () => {
+  it('preselects only a clear winner', () => {
+    expect(preselected([{ item_id: 'jeans', similarity: 0.72 }, { item_id: 'chinos', similarity: 0.63 }])).toBe('jeans')
+    expect(preselected([{ item_id: 'a', similarity: 0.65 }, { item_id: 'b', similarity: 0.649 }])).toBeUndefined() // tie
+    expect(preselected([{ item_id: 'a', similarity: 0.5 }])).toBeUndefined() // weak
+    expect(preselected([])).toBeUndefined()
+  })
+  it('drops candidates the phone does not have', () => {
+    const r = toIdentified({ photo_webp: btoa('RIFF'), regions: [{ region: 'upper', crop_webp: btoa('x'), candidates: [
+      { item_id: 'mine', similarity: 0.7 }, { item_id: 'unknown', similarity: 0.9 }] }] }, new Set(['mine']))
+    expect(r.regions[0].candidates.map((c) => c.item_id)).toEqual(['mine'])
+    expect(r.photo.type).toBe('image/webp')
   })
 })

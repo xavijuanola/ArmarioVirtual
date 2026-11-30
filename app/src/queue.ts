@@ -5,7 +5,7 @@ import { db, newId } from './db'
 import { getPrefs, styleTexts } from './prefs'
 import { syncWithPc } from './sync'
 import { resizeImage } from './images'
-import { health, HttpError, NetworkError, processPhoto, type Health } from './processor'
+import { health, HttpError, NetworkError, identifyPhoto, processPhoto, type Health } from './processor'
 
 const POLL_MS = 60_000
 const UPLOAD_PX = 2048
@@ -27,6 +27,19 @@ const setStatus = (s: Partial<ProcessorStatus>) => {
 
 export function useProcessorStatus(): ProcessorStatus {
   return useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => status)
+}
+
+/** Mirror photo of today's outfit: the PC recognizes the items, then the user confirms. */
+export async function enqueueWear(file: File, date: string) {
+  await db.queue.add({
+    id: newId(),
+    kind: 'wear',
+    photo: await resizeImage(file, UPLOAD_PX, 0.9),
+    status: 'pending',
+    date,
+    created_at: new Date().toISOString(),
+  })
+  void runQueue()
 }
 
 export async function enqueue(files: File[]) {
@@ -74,9 +87,14 @@ async function drain() {
     await db.queue.update(entry.id, { status: 'processing', error: undefined })
     setStatus({ busy: true, message: 'Procesando…' })
     try {
-      const styles = styleTexts(getPrefs().styles)
-      const result = await processPhoto(entry.id, entry.photo, styles)
-      await db.queue.update(entry.id, { status: 'review', result })
+      if (entry.kind === 'wear') {
+        const items = (await db.items.toArray()).map((i) => ({ id: i.id, category: i.category }))
+        await db.queue.update(entry.id, { status: 'review', wear: await identifyPhoto(entry.photo, items) })
+      } else {
+        const styles = styleTexts(getPrefs().styles)
+        const result = await processPhoto(entry.id, entry.photo, styles)
+        await db.queue.update(entry.id, { status: 'review', result })
+      }
       setStatus({ message: 'Conectado' })
     } catch (e) {
       if (e instanceof NetworkError || (e instanceof HttpError && e.status === 401)) {

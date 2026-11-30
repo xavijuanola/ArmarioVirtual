@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from .config import Settings, get_settings
 from .explain import SYSTEM, ExplainRequest, ollama_chat, prompt, validate
+from .identify import identify
 from .models import Models
 from .pipeline import process, style_scores
 from .store import EmbeddingStore
@@ -28,6 +29,14 @@ class Style(BaseModel):
 
 
 STYLES = TypeAdapter(list[Style])
+
+
+class IdentifyItem(BaseModel):
+    id: str = Field(max_length=64)
+    category: str = Field(max_length=20)
+
+
+IDENTIFY_ITEMS = TypeAdapter(list[IdentifyItem])
 
 
 class RescoreRequest(BaseModel):
@@ -105,6 +114,23 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         store.put(item_id, settings.clip_model, emb)
         log.info("processed %s (%s) in %s ms: %s", item_id, result["source_px"], result["timings_ms"]["total"],
                  json.dumps(result["timings_ms"]))
+        return result
+
+    @app.post("/identify", dependencies=[Depends(require_token)])
+    def identify_outfit(photo: UploadFile = File(...), items: str = Form("[]")):
+        """Mirror photo: which of the phone's items am I wearing? Returns candidates per body region."""
+        try:
+            item_list = [i.model_dump() for i in IDENTIFY_ITEMS.validate_json(items)]
+        except ValidationError as e:
+            raise HTTPException(422, f"invalid items: {e.errors()[0]['msg']}")
+        data = photo.file.read(settings.max_upload_mb * 1024 * 1024 + 1)
+        if len(data) > settings.max_upload_mb * 1024 * 1024:
+            raise HTTPException(413, f"photo larger than {settings.max_upload_mb} MB")
+        try:
+            result = identify(data, item_list, store.all(), models)
+        except UnidentifiedImageError:
+            raise HTTPException(415, "unsupported image format")
+        log.info("identified %d regions in %s ms", len(result["regions"]), result["timings_ms"]["total"])
         return result
 
     @app.post("/rescore", dependencies=[Depends(require_token)])

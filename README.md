@@ -32,6 +32,7 @@ Endpoints:
 - `POST /process` (multipart: `item_id` UUID, `photo`, optional `styles` JSON)
 - `POST /rescore` (`{styles, item_ids?}`): new style scores from stored embeddings, no images
 - `POST /explain` (up to 5 outfits as JSON, no images): Spanish explanations from Ollama; only ids that were sent are accepted
+- `POST /identify` (multipart `photo` + `items` JSON): mirror photo -> candidate wardrobe items per body region (clothes segmentation with `mattmdjaga/segformer_b2_clothes`, ~110 MB, downloaded on first use)
 - `POST /backup` (multipart `snapshot` .zip): kept in `processor/data/backups/` (newest `ARMARIO_MAX_BACKUPS`, default 10)
 
 Explanations need Ollama with the model from `ARMARIO_OLLAMA_MODEL` (default `qwen3:8b`, ~5.2 GB):

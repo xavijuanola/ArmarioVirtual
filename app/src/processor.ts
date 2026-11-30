@@ -1,5 +1,5 @@
 // HTTP client for the PC processor. The app works without it; it is only needed to process new photos.
-import { EDITABLE_FIELDS, type EditableField, type ItemAttributes, type ProcessedItem } from './db'
+import { EDITABLE_FIELDS, type EditableField, type IdentifiedOutfit, type ItemAttributes, type ProcessedItem } from './db'
 import type { Category, Pattern, Season } from './taxonomy'
 
 const CONFIG_KEY = 'armario.processor'
@@ -165,4 +165,37 @@ export async function pushBackup(zip: Uint8Array) {
   const form = new FormData()
   form.append('snapshot', new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'armario.zip')
   return (await call('/backup', { method: 'POST', body: form }, 120_000)).json()
+}
+
+export interface IdentifyResponse {
+  regions: { region: string; crop_webp: string; candidates: { item_id: string; similarity: number }[] }[]
+  photo_webp: string
+}
+
+/** Mirror photo -> candidate wardrobe items per body region (only items the phone sent can be returned). */
+export async function identifyPhoto(photo: Blob, items: { id: string; category: string }[]): Promise<IdentifiedOutfit> {
+  const form = new FormData()
+  form.append('items', JSON.stringify(items))
+  form.append('photo', photo, 'photo')
+  const r: IdentifyResponse = await (await call('/identify', { method: 'POST', body: form }, PROCESS_TIMEOUT_MS)).json()
+  return toIdentified(r, new Set(items.map((i) => i.id)))
+}
+
+export function toIdentified(r: IdentifyResponse, known: Set<string>): IdentifiedOutfit {
+  return {
+    photo: b64ToBlob(r.photo_webp, 'image/webp'),
+    regions: r.regions.map((g) => ({
+      region: g.region,
+      crop: b64ToBlob(g.crop_webp, 'image/webp'),
+      candidates: g.candidates.filter((c) => known.has(c.item_id)),
+    })),
+  }
+}
+
+/** Preselect a region's best match only when it is clearly the best one. */
+export const PRESELECT = { minSimilarity: 0.6, minMargin: 0.03 }
+export function preselected(candidates: { item_id: string; similarity: number }[]): string | undefined {
+  const [a, b] = candidates
+  if (!a || a.similarity < PRESELECT.minSimilarity) return undefined
+  return !b || a.similarity - b.similarity >= PRESELECT.minMargin ? a.item_id : undefined
 }

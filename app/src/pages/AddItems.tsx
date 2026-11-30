@@ -17,7 +17,7 @@ export default function AddItems() {
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const [adding, setAdding] = useState(false)
-  const queue = useLiveQuery(() => db.queue.orderBy('created_at').toArray(), [])
+  const queue = useLiveQuery(() => db.queue.orderBy('created_at').filter((e) => e.kind !== 'wear').toArray(), [])
   const pc = useProcessorStatus()
   const toReview = queue?.filter((e) => e.status === 'review').length ?? 0
   const waiting = queue?.filter((e) => e.status === 'pending' || e.status === 'processing').length ?? 0

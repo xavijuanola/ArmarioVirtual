@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     # VRAM cap for the background-removal model (onnxruntime CUDA arena).
     rembg_gpu_mem_gb: float = 10.0
     clip_model: str = "hf-hub:Marqo/marqo-fashionSigLIP"
+    # Clothes segmentation for mirror photos (/identify).
+    seg_model: str = "mattmdjaga/segformer_b2_clothes"
     # Models are released from VRAM after this many seconds without requests.
     model_idle_seconds: int = 600
     max_upload_mb: int = 30

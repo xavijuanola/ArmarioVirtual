@@ -48,6 +48,7 @@ export interface WearLog {
   id?: number
   item_ids: string[]
   date: string // YYYY-MM-DD
+  photo?: Blob // mirror photo of that day (WebP, max 1024 px), when the outfit was logged from a photo
 }
 
 /** What the processor predicted for a photo, ready to review before it becomes an Item. */
@@ -58,15 +59,30 @@ export interface ProcessedItem {
   confidences: Record<string, number>
 }
 
-/** A photo waiting to be processed by the PC (or reviewed). Its id becomes the Item id. */
+/** Which wardrobe items the PC recognized in a mirror photo, per body region. */
+export interface IdentifiedOutfit {
+  photo: Blob // WebP, max 1024 px; kept with the wear log
+  regions: { region: string; crop: Blob; candidates: { item_id: string; similarity: number }[] }[]
+}
+
+/**
+ * A photo waiting to be processed by the PC (or reviewed).
+ * kind 'item' (default): a new garment; its id becomes the Item id.
+ * kind 'wear': a mirror photo; the PC identifies the worn items and it becomes a WearLog.
+ */
 export interface QueueEntry {
   id: string
+  kind?: 'item' | 'wear'
   photo: Blob // downscaled to 2048 px on the phone
   status: 'pending' | 'processing' | 'review' | 'error'
   error?: string
   result?: ProcessedItem
+  wear?: IdentifiedOutfit
+  date?: string // kind 'wear': the day the photo was taken (YYYY-MM-DD)
   created_at: string
 }
+
+export const isWear = (e: QueueEntry) => e.kind === 'wear'
 
 export const db = new Dexie('armario') as Dexie & {
   items: EntityTable<Item, 'id'>
@@ -123,9 +139,9 @@ export function newId(): string {
 export const todayISO = () => new Date().toLocaleDateString('sv-SE')
 
 /** "Me lo pongo hoy": log the wear and update each item's counters. */
-export async function logWear(itemIds: string[], date = todayISO()) {
+export async function logWear(itemIds: string[], date = todayISO(), photo?: Blob) {
   await db.transaction('rw', db.wearlogs, db.items, async () => {
-    await db.wearlogs.add({ item_ids: itemIds, date })
+    await db.wearlogs.add(photo ? { item_ids: itemIds, date, photo } : { item_ids: itemIds, date })
     await db.items.where('id').anyOf(itemIds).modify((it) => {
       it.times_worn += 1
       if (!it.last_worn || it.last_worn < date) it.last_worn = date

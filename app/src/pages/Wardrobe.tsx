@@ -32,7 +32,7 @@ export default function Wardrobe() {
   const [season, setSeason] = useState<Season | ''>('')
   const [formality, setFormality] = useState(0)
   const [styleName, setStyleName] = useState('')
-  const toReview = useLiveQuery(() => db.queue.where('status').equals('review').count(), [], 0)
+  const toReview = useLiveQuery(() => db.queue.where('status').equals('review').filter((e) => e.kind !== 'wear').count(), [], 0)
   const [q, setQ] = useState('')
 
   const shown = useMemo(() => {

@@ -16,6 +16,7 @@ const EXT: Record<string, string> = { 'image/webp': 'webp', 'image/jpeg': 'jpg',
 const MIME: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]))
 
 type ItemRecord = Omit<Item, 'images'> & { images: { cutout: string; thumbnail: string } }
+type WearRecord = Omit<WearLog, 'photo'> & { photo?: string } // path inside the zip
 
 /** Serialize a snapshot to a zip: data.json + images/<id>-<kind>.<ext>. */
 export async function snapshotToZip(snap: Snapshot): Promise<Uint8Array> {
@@ -31,13 +32,24 @@ export async function snapshotToZip(snap: Snapshot): Promise<Uint8Array> {
     }
     items.push({ ...item, images: paths })
   }
+  const wearlogs: WearRecord[] = []
+  for (const [n, w] of snap.wearlogs.entries()) {
+    const { photo, ...rest } = w
+    if (!photo) {
+      wearlogs.push(rest)
+      continue
+    }
+    const path = `images/wear-${w.id ?? n}.${EXT[photo.type] ?? 'bin'}`
+    files[path] = [new Uint8Array(await photo.arrayBuffer()), { level: 0 }]
+    wearlogs.push({ ...rest, photo: path })
+  }
   const data = {
     format: FORMAT,
     version: VERSION,
     exported_at: new Date().toISOString(),
     items,
     outfits: snap.outfits,
-    wearlogs: snap.wearlogs,
+    wearlogs,
     prefs: snap.prefs,
   }
   files['data.json'] = strToU8(JSON.stringify(data))
@@ -59,7 +71,8 @@ export function zipToSnapshot(bytes: Uint8Array): Snapshot {
     ...r,
     images: { cutout: blobFor(r.images.cutout), thumbnail: blobFor(r.images.thumbnail) },
   }))
-  return { items, outfits: data.outfits ?? [], wearlogs: data.wearlogs ?? [], prefs: data.prefs }
+  const wearlogs: WearLog[] = ((data.wearlogs ?? []) as WearRecord[]).map(({ photo, ...w }) => (photo ? { ...w, photo: blobFor(photo) } : w))
+  return { items, outfits: data.outfits ?? [], wearlogs, prefs: data.prefs }
 }
 
 export async function readSnapshot(): Promise<Snapshot> {

@@ -23,6 +23,7 @@ class Models:
         self._rembg = None
         self.rembg_model: str | None = None
         self._clip = None  # (model, preprocess, tokenizer)
+        self._seg = None  # (model, image processor)
         self._text_cache: dict[str, np.ndarray] = {}
         self._device = None
 
@@ -80,9 +81,23 @@ class Models:
             log.info("loaded %s in %.1fs on %s", self.settings.clip_model, time.perf_counter() - t, self.device)
         return self._clip
 
+    def _seg_model(self):
+        if self._seg is None:
+            import torch
+            from transformers import AutoModelForSemanticSegmentation, SegformerImageProcessor
+
+            t = time.perf_counter()
+            processor = SegformerImageProcessor.from_pretrained(self.settings.seg_model)
+            model = AutoModelForSemanticSegmentation.from_pretrained(self.settings.seg_model, use_safetensors=True)
+            model = model.to(self.device).eval()
+            self._seg = (model, processor)
+            torch.set_grad_enabled(False)
+            log.info("loaded %s in %.1fs on %s", self.settings.seg_model, time.perf_counter() - t, self.device)
+        return self._seg
+
     @property
     def loaded(self) -> dict[str, bool]:
-        return {"rembg": self._rembg is not None, "clip": self._clip is not None}
+        return {"rembg": self._rembg is not None, "clip": self._clip is not None, "seg": self._seg is not None}
 
     # -- inference -----------------------------------------------------------------------
     def remove_background(self, img: Image.Image) -> Image.Image:
@@ -91,6 +106,19 @@ class Models:
         with self.lock:
             self.last_used = time.monotonic()
             return remove(img.convert("RGB"), session=self._session()).convert("RGBA")
+
+    def segment(self, img: Image.Image) -> np.ndarray:
+        """Per-pixel clothes labels (ATR: 4 upper, 5 skirt, 6 pants, 9/10 shoes, ...) at the image size."""
+        import torch
+
+        with self.lock:
+            self.last_used = time.monotonic()
+            model, processor = self._seg_model()
+            inputs = processor(images=img.convert("RGB"), return_tensors="pt").to(self.device)
+            with torch.inference_mode():
+                logits = model(**inputs).logits
+            up = torch.nn.functional.interpolate(logits, size=img.size[::-1], mode="bilinear", align_corners=False)
+            return up.argmax(dim=1)[0].cpu().numpy().astype(np.uint8)
 
     def embed_image(self, img: Image.Image) -> np.ndarray:
         import torch
@@ -131,6 +159,7 @@ class Models:
                 return False
             self._rembg = None
             self._clip = None
+            self._seg = None
             self._text_cache.clear()
             gc.collect()
             if self._device == "cuda":

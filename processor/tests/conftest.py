@@ -25,8 +25,25 @@ class FakeModels:
         rgba = np.dstack([a, np.where(dist > 60, 255, 0)]).astype(np.uint8)
         return Image.fromarray(rgba, "RGBA")
 
+    # Color -> ATR label, for mirror-photo tests (4 upper clothes, 6 pants, 9 left shoe).
+    seg_colors: dict[tuple, int] = {}
+
     def embed_image(self, img: Image.Image) -> np.ndarray:
-        return _vec(str(np.asarray(img.resize((8, 8))).mean(axis=(0, 1)).round()))
+        """Same dominant (non-white, quantized) color -> same vector, so crops match their item."""
+        px = np.asarray(img.convert("RGB")).reshape(-1, 3)
+        px = px[np.abs(px.astype(int) - 255).sum(1) > 30]
+        if not len(px):
+            return _vec("blank")
+        q = (px // 32).astype(int)
+        vals, counts = np.unique(q, axis=0, return_counts=True)
+        return _vec(str(tuple(vals[counts.argmax()])))
+
+    def segment(self, img: Image.Image) -> np.ndarray:
+        a = np.asarray(img.convert("RGB")).astype(int)
+        out = np.zeros(a.shape[:2], np.uint8)
+        for color, label in self.seg_colors.items():
+            out[np.abs(a - np.array(color)).sum(-1) < 40] = label
+        return out
 
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         return np.stack([_vec(t) for t in texts])

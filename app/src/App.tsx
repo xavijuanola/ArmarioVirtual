@@ -9,6 +9,7 @@ import Settings from './pages/Settings'
 import Review from './pages/Review'
 import Outfits from './pages/Outfits'
 import History from './pages/History'
+import WearReview from './pages/WearReview'
 
 const TABS = [
   { to: '/', label: 'Para ti', icon: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
@@ -19,7 +20,9 @@ const TABS = [
 ]
 
 export default function App() {
-  const toReview = useLiveQuery(() => db.queue.where('status').equals('review').count(), [], 0)
+  const toReview = useLiveQuery(() => db.queue.where('status').equals('review').filter((e) => e.kind !== 'wear').count(), [], 0)
+  const wearToReview = useLiveQuery(() => db.queue.where('status').equals('review').filter((e) => e.kind === 'wear').count(), [], 0)
+  const badge: Record<string, number> = { '/wardrobe': toReview, '/history': wearToReview }
   return (
     <HashRouter>
       <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
@@ -32,6 +35,7 @@ export default function App() {
             <Route path="/review" element={<Review />} />
             <Route path="/outfits/*" element={<Outfits />} />
             <Route path="/history" element={<History />} />
+            <Route path="/wear/:id" element={<WearReview />} />
             <Route path="/review/:id" element={<Review />} />
             <Route path="/settings" element={<Settings />} />
           </Routes>
@@ -51,9 +55,9 @@ export default function App() {
                   <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                     <path d={t.icon} />
                   </svg>
-                  {t.to === '/wardrobe' && toReview > 0 && (
+                  {badge[t.to] > 0 && (
                     <span className="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-emerald-600 px-1 text-[10px] text-white">
-                      {toReview}
+                      {badge[t.to]}
                     </span>
                   )}
                 </span>
