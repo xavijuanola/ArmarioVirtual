@@ -125,6 +125,8 @@ Repo skeleton (`app/`: Vite 8 + React 19 + TS + Tailwind v4 + vite-plugin-pwa, H
 - Formality/warmth = 0.6 * per-subcategory prior + 0.4 * zero-shot expected value; seasons derived from warmth. Label sets in `taxonomy.py` must match `app/src/taxonomy.ts` (`tests/test_taxonomy.py` checks via node).
 - Client: Dexie v2 `queue` table, `src/processor.ts` (HTTP client), `src/queue.ts` (runner: health on open/foreground + every 60 s while pending), `/review` screen (also manual tagging of unprocessed photos), PC section in Settings. Photos downscaled to 2048 px before queueing. Queue is not part of the `.zip` backup.
 - `style_scores` is `{}` until Phase 3 sends the style list.
+- Color naming tuned on 17 real product photos (16/17 correct): palette L compressed x0.7 for matching, chroma x1.2, CIEDE2000 kL=2, separate vivid-pixel accent detection. Pattern: solid prior x2 (17/17). Eval photos/scripts lived in the session scratchpad, not the repo.
+- onnxruntime CUDA arena capped (`ARMARIO_REMBG_GPU_MEM_GB`, default 10; BiRefNet fails below ~9.5). Uncapped it grew to ~17 GB. GPU is shared with other services (phonebot, voicebot).
 - Measured (RTX 4090, 12 MP synthetic): warm 0.55 s, cold 8.5 s incl. model load.
 - Playwright: `app/playwright.config.ts` + `app/e2e/queue.spec.ts` (`npm run e2e`) spawns the real processor on :8799.
 

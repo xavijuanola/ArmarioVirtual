@@ -42,13 +42,21 @@ class Models:
 
             if hasattr(ort, "preload_dlls"):
                 ort.preload_dlls()  # use the CUDA/cuDNN libs shipped with torch
-            providers = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in ort.get_available_providers()]
+            providers: list = ["CPUExecutionProvider"]
+            if "CUDAExecutionProvider" in ort.get_available_providers():
+                # Uncapped, the CUDA arena grew to ~17 GB on BiRefNet (it plateaus at ~9.5 GB with these options).
+                cuda_opts = {
+                    "arena_extend_strategy": "kSameAsRequested",
+                    "gpu_mem_limit": int(self.settings.rembg_gpu_mem_gb * 1024**3),
+                    "cudnn_conv_algo_search": "HEURISTIC",
+                }
+                providers.insert(0, ("CUDAExecutionProvider", cuda_opts))
             for name in (self.settings.rembg_model, self.settings.rembg_fallback_model):
                 try:
                     t = time.perf_counter()
                     self._rembg = new_session(name, providers=providers)
                     self.rembg_model = name
-                    log.info("loaded rembg %s in %.1fs (%s)", name, time.perf_counter() - t, providers[0])
+                    log.info("loaded rembg %s in %.1fs (%s)", name, time.perf_counter() - t, self._rembg.inner_session.get_providers()[0])
                     break
                 except Exception:
                     log.exception("could not load rembg model %s", name)

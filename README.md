@@ -24,7 +24,8 @@ cp .env.example .env         # set ARMARIO_TOKEN and ARMARIO_ALLOWED_ORIGINS
 
 Model weights download on first use into `processor/data/models/` (~1.8 GB: BiRefNet via rembg + Marqo/marqo-fashionSigLIP).
 Embeddings are stored in `processor/data/embeddings.sqlite`. Models are released from VRAM after
-`ARMARIO_MODEL_IDLE_SECONDS` (default 600) without requests.
+`ARMARIO_MODEL_IDLE_SECONDS` (default 600) without requests. While loaded they use ~10 GB of VRAM
+(background removal is capped by `ARMARIO_REMBG_GPU_MEM_GB`).
 
 Endpoints: `GET /health`, `POST /process` (multipart: `item_id` UUID, `photo`, optional `styles` JSON).
 If `ARMARIO_TOKEN` is set, requests must send it as the `X-Armario-Token` header (set it in the app under Ajustes → PC).

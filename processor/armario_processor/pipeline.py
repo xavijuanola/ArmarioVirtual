@@ -15,6 +15,8 @@ WORK_PX = 2048  # longest side fed to background removal
 CUTOUT_PX = 1024
 THUMB_PX = 256
 PRIOR_WEIGHT = 0.6  # subcategory prior vs. zero-shot for formality/warmth
+# Zero-shot reads fabric texture (wool, denim) as "print"; most clothes are plain, so favor solid.
+SOLID_PRIOR = 2.0
 
 
 class ModelsLike(Protocol):
@@ -65,6 +67,8 @@ def tag(models: ModelsLike, img_emb: np.ndarray) -> dict:
     cat_conf = float(sum(pi for pi, s in zip(p, subs) if s[0] == category))
 
     pp = zero_shot(models, img_emb, [t.format(desc) for t in PATTERNS.values()])
+    pp = pp * np.array([SOLID_PRIOR if k == "solid" else 1.0 for k in PATTERNS])
+    pp /= pp.sum()
     pattern = list(PATTERNS)[int(pp.argmax())]
     if subcategory == "graphic tee" and pattern == "solid":
         pattern = "graphic"

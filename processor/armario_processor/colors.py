@@ -9,6 +9,15 @@ MIN_SHARE = 0.08
 K = 5
 MAX_SAMPLES = 20_000
 ALPHA_THRESHOLD = 200
+# Photographed fabric never reaches the palette's extremes (white shirts land near L=85, black shoes near L=20)
+# and looks less saturated than it is. Matching compresses palette lightness toward mid-grey, boosts the
+# measured chroma, and weights lightness half as much as hue/chroma (kL=2, as in textile color tolerances).
+L_COMPRESSION = 0.7
+CHROMA_BOOST = 1.2
+KL = 2.0
+# A small but saturated area (logo stripes, piping) still counts as a color.
+ACCENT_MIN_SHARE = 0.03
+ACCENT_MIN_CHROMA = 30.0
 
 
 def srgb_to_lab(rgb: np.ndarray) -> np.ndarray:
@@ -21,8 +30,8 @@ def srgb_to_lab(rgb: np.ndarray) -> np.ndarray:
     return np.stack([116 * f[:, 1] - 16, 500 * (f[:, 0] - f[:, 1]), 200 * (f[:, 1] - f[:, 2])], axis=1)
 
 
-def ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> np.ndarray:
-    """Pairwise CIEDE2000 distance; lab1 (N, 3), lab2 (M, 3) -> (N, M)."""
+def ciede2000(lab1: np.ndarray, lab2: np.ndarray, kl: float = 1.0) -> np.ndarray:
+    """Pairwise CIEDE2000 distance; lab1 (N, 3), lab2 (M, 3) -> (N, M). kl > 1 weights lightness less."""
     L1, a1, b1 = (lab1[:, None, i] for i in range(3))
     L2, a2, b2 = (lab2[None, :, i] for i in range(3))
     C1, C2 = np.hypot(a1, b1), np.hypot(a2, b2)
@@ -48,10 +57,19 @@ def ciede2000(lab1: np.ndarray, lab2: np.ndarray) -> np.ndarray:
     Sl = 1 + 0.015 * (Lpm - 50) ** 2 / np.sqrt(20 + (Lpm - 50) ** 2)
     Sc, Sh = 1 + 0.045 * Cpm, 1 + 0.015 * Cpm * T
     Rt = -np.sin(np.radians(2 * d_theta)) * Rc
-    return np.sqrt((dLp / Sl) ** 2 + (dCp / Sc) ** 2 + (dHp / Sh) ** 2 + Rt * (dCp / Sc) * (dHp / Sh))
+    return np.sqrt((dLp / (kl * Sl)) ** 2 + (dCp / Sc) ** 2 + (dHp / Sh) ** 2 + Rt * (dCp / Sc) * (dHp / Sh))
 
 
 PALETTE_LAB = srgb_to_lab(np.array([[int(h[i : i + 2], 16) for i in (1, 3, 5)] for _, h, _ in PALETTE]))
+MATCH_LAB = PALETTE_LAB.copy()
+MATCH_LAB[:, 0] = 50 + (MATCH_LAB[:, 0] - 50) * L_COMPRESSION
+
+
+def nearest_palette(lab: np.ndarray) -> np.ndarray:
+    """Index of the palette color each measured Lab color (N, 3) is named as."""
+    adjusted = lab.copy()
+    adjusted[:, 1:] *= CHROMA_BOOST
+    return ciede2000(adjusted, MATCH_LAB, kl=KL).argmin(1)
 
 
 def kmeans(x: np.ndarray, k: int, iters: int = 20, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
@@ -85,14 +103,21 @@ def extract_colors(rgba: np.ndarray) -> list[dict]:
     lab = srgb_to_lab(fg)
     centers, labels = kmeans(lab, K)
     shares = np.bincount(labels, minlength=len(centers)) / len(labels)
-    nearest = ciede2000(centers, PALETTE_LAB).argmin(1)
-    by_name: dict[int, float] = {}
-    for idx, share in zip(nearest, shares):
-        by_name[int(idx)] = by_name.get(int(idx), 0.0) + float(share)
-    ranked = sorted(by_name.items(), key=lambda kv: -kv[1])
-    out = [
-        {"name": PALETTE[i][0], "hex": PALETTE[i][1], "neutral": PALETTE[i][2], "share": round(s, 3)}
-        for i, s in ranked if s >= MIN_SHARE
-    ]
-    return out[:MAX_COLORS] or [{"name": PALETTE[ranked[0][0]][0], "hex": PALETTE[ranked[0][0]][1],
-                                 "neutral": PALETTE[ranked[0][0]][2], "share": round(ranked[0][1], 3)}]
+    share_by: dict[int, float] = {}
+    for idx, share in zip(nearest_palette(centers), shares):
+        share_by[int(idx)] = share_by.get(int(idx), 0.0) + float(share)
+    ranked = sorted(share_by, key=lambda i: -share_by[i])
+    picked = [i for i in ranked if share_by[i] >= MIN_SHARE][:MAX_COLORS] or ranked[:1]
+
+    # k-means folds small saturated areas into bigger clusters, so look for an accent separately.
+    vivid = lab[np.hypot(lab[:, 1], lab[:, 2]) >= ACCENT_MIN_CHROMA]
+    if len(vivid) / len(lab) >= ACCENT_MIN_SHARE and not any(not PALETTE[i][2] for i in picked):
+        vc, vl = kmeans(vivid, 2)
+        main = int(np.bincount(vl).argmax())
+        accent = int(nearest_palette(vc[main : main + 1])[0])
+        if accent not in picked:
+            share_by[accent] = float((vl == main).sum()) / len(lab)
+            picked = picked[: MAX_COLORS - 1] + [accent]
+
+    return [{"name": PALETTE[i][0], "hex": PALETTE[i][1], "neutral": PALETTE[i][2], "share": round(share_by[i], 3)}
+            for i in picked]

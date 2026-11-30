@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173", "http://localhost:4173"]
     rembg_model: str = "birefnet-general"
     rembg_fallback_model: str = "u2net"
+    # VRAM cap for the background-removal model (onnxruntime CUDA arena).
+    rembg_gpu_mem_gb: float = 10.0
     clip_model: str = "hf-hub:Marqo/marqo-fashionSigLIP"
     # Models are released from VRAM after this many seconds without requests.
     model_idle_seconds: int = 600

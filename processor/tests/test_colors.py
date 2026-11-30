@@ -54,3 +54,24 @@ def test_two_color_stripes():
     assert all(c["hex"].startswith("#") and isinstance(c["neutral"], bool) for c in colors)
     red = next(c for c in colors if c["name"] == "red")
     assert red["neutral"] is False
+
+
+@pytest.mark.parametrize("rgb, name", [
+    ((214, 214, 210), "white"),  # white shirt in soft shade (L~85) must not read as light grey
+    ((48, 48, 50), "black"),  # black leather photographed with ambient light (L~20)
+    ((128, 128, 128), "grey"),  # a real mid grey stays grey
+])
+def test_photographed_extremes(rgb, name):
+    assert extract_colors(rgba_image(rgb, bg=(0, 255, 0)))[0]["name"] == name
+
+
+def test_small_saturated_accent_is_kept():
+    # white sneaker with thin blue stripes (~5% of the item)
+    a = rgba_image((240, 240, 236))
+    a[60:65, 50:150, :3] = (40, 70, 200)
+    names = [c["name"] for c in extract_colors(a)]
+    assert names[0] == "white" and any(n in ("blue", "navy") for n in names[1:])
+
+
+def test_no_accent_on_plain_neutral():
+    assert [c["name"] for c in extract_colors(rgba_image((30, 30, 32)))] == ["black"]
