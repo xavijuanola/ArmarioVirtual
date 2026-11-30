@@ -13,8 +13,12 @@ PROCESSOR_DIR = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=PROCESSOR_DIR / ".env", env_prefix="ARMARIO_", extra="ignore")
 
-    # Optional shared secret; when set, every endpoint except /health requires the X-Armario-Token header.
+    # Legacy single shared token (user "owner"). Prefer per-person tokens: `python -m armario_processor.users add NAME`
+    # (stored in data/users.json). With any token configured, every endpoint except /health requires X-Armario-Token.
     token: str = ""
+    # Addresses handed out in connection codes: the processor (Tailscale HTTPS) and the app.
+    public_url: str = ""
+    app_url: str = ""
     # Comma-separated list of origins allowed by CORS.
     allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173", "http://localhost:4173"]
     rembg_model: str = "birefnet-general"

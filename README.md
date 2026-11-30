@@ -21,8 +21,8 @@ cd processor && uv sync && cp .env.example .env && cd ..
 ```
 
 Edit `processor/.env`:
-- `ARMARIO_TOKEN`: a long random string (`python3 -c "import secrets; print(secrets.token_urlsafe(24))"`). The app
-  sends it as the `X-Armario-Token` header.
+- `ARMARIO_PUBLIC_URL` / `ARMARIO_APP_URL`: the processor's Tailscale HTTPS address and the app's address
+  (they go into connection codes, see "Sharing with family").
 - `ARMARIO_ALLOWED_ORIGINS`: every origin the app is opened from, comma-separated. For example
   `https://<user>.github.io,https://<pc-name>.<tailnet>.ts.net,http://localhost:5173,http://localhost:4173`.
 
@@ -53,6 +53,13 @@ make test        # Vitest (engine and app) + pytest (processor; includes a GPU t
 cd app && npm run e2e   # Playwright with the system Chrome: upload queue + full offline test
 ```
 
+To start the processor automatically (systemd user service, listens on 127.0.0.1 only):
+
+```sh
+make service-install           # then: make service-logs
+loginctl enable-linger $USER   # optional: keep it running while you are logged out
+```
+
 ## 3. Reaching the PC from the phone (Tailscale)
 
 The app is served over HTTPS (GitHub Pages or Tailscale), and an HTTPS page can only call an HTTPS processor.
@@ -65,8 +72,8 @@ tailscale serve --bg --https=8443 8000      # https://<pc-name>.<tailnet>.ts.net
 tailscale serve status                      # prints the URL
 ```
 
-In the app, Ajustes → PC: address `https://<pc-name>.<tailnet>.ts.net:8443` and the token from `processor/.env`,
-then "Guardar y comprobar". It should say "Conectado".
+In the app, Ajustes → PC: paste your connection code (`make user-code NAME=<you>`) and press "Conectar".
+It should say "Conectado como <you>".
 
 To serve the app itself from the PC instead of GitHub Pages (useful while developing):
 
@@ -106,24 +113,42 @@ After the first load the app works offline. Updates download in the background a
 Each address is a separate app with its own data: `…github.io/<repo>/` and `…ts.net` do not share the wardrobe.
 To move it, use Ajustes → Exportar .zip on one and Importar .zip on the other.
 
-## 6. Data and backups
+## 6. Sharing with family
+
+Each phone has its own wardrobe (data never leaves that phone except its own backups). They share your PC:
+
+```sh
+make user-add NAME=mama        # prints the app URL and a connection code (armario:...)
+make users                     # list
+make user-remove NAME=mama     # revoke
+```
+
+1. Share the PC with them in Tailscale (admin console → Machines → your PC → Share), or invite them to your tailnet.
+   They install the Tailscale app and log in.
+2. They open the app URL, install it (section 5) and paste the connection code in Ajustes → PC.
+3. Tailscale only needs to be on when adding clothes or mirror photos; browsing and outfit proposals work offline.
+
+Each person gets their own token and their own backup folder (`processor/data/backups/<name>/`, last 10 each).
+Photos are processed one at a time on the GPU.
+
+## 7. Data and backups
 
 - Everything lives on the phone (IndexedDB). On the first run the app asks the browser for persistent storage;
   Ajustes shows whether it was granted. On iOS it is usually granted once the app is installed on the home screen.
-- When the PC is reachable, the app pushes a full snapshot (data + images + styles) to `processor/data/backups/`
-  every 6 h and the PC keeps the last 10.
+- When the PC is reachable, the app pushes a full snapshot (data + images + styles) to
+  `processor/data/backups/<name>/` every 6 h and the PC keeps the last 10 per person.
 - Ajustes → Exportar / Importar .zip for manual copies. Importing replaces all data on the phone.
 
 ## Processor API
 
-All endpoints except `/health` require `X-Armario-Token` when `ARMARIO_TOKEN` is set. CORS only allows
+All endpoints except `/health` require a user's token in `X-Armario-Token` once any user exists. CORS only allows
 `ARMARIO_ALLOWED_ORIGINS`.
 
 | Endpoint | Body | Returns |
 |---|---|---|
 | `GET /health` | | status, token check, loaded models |
 | `POST /process` | multipart `item_id` (UUID), `photo`, optional `styles` JSON | cutout + thumbnail (WebP), category, subcategory, colors, pattern, formality, seasons, warmth, style scores, confidences |
-| `POST /rescore` | `{styles, item_ids?}` | new style scores from stored embeddings (no images) |
+| `POST /rescore` | `{styles, item_ids}` | new style scores from stored embeddings (no images) |
 | `POST /explain` | up to 5 outfits as JSON (no images) | Spanish explanations from Ollama; only ids that were sent are accepted |
 | `POST /identify` | multipart `photo` (mirror photo), `items` JSON `[{id, category}]` | wardrobe candidates per body region |
 | `POST /backup` | multipart `snapshot` (.zip) | stored in `processor/data/backups/` |

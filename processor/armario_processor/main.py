@@ -1,4 +1,3 @@
-import hmac
 import json
 import logging
 import threading
@@ -18,6 +17,7 @@ from .identify import identify
 from .models import Models
 from .pipeline import process, style_scores
 from .store import EmbeddingStore
+from .users import Users
 
 log = logging.getLogger("armario")
 TOKEN_HEADER = "X-Armario-Token"
@@ -41,8 +41,8 @@ IDENTIFY_ITEMS = TypeAdapter(list[IdentifyItem])
 
 class RescoreRequest(BaseModel):
     styles: list[Style] = Field(min_length=1, max_length=50)
-    # Only score these items (the ones the phone still has); all stored items when omitted.
-    item_ids: list[str] | None = Field(default=None, max_length=5000)
+    # The phone's own items: a user never receives other people's item ids.
+    item_ids: list[str] = Field(max_length=5000)
 
 
 def create_app(settings: Settings | None = None, models=None, chat=None) -> FastAPI:
@@ -53,6 +53,7 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
     store = EmbeddingStore(settings.data_dir / "embeddings.sqlite")
     chat = chat or ollama_chat(settings.ollama_url, settings.ollama_model, settings.ollama_timeout_s)
     backups_dir = settings.data_dir / "backups"
+    users = Users(settings.data_dir / "users.json", settings.token)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -70,19 +71,23 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         allow_headers=[TOKEN_HEADER, "Content-Type"],
     )
 
-    def token_ok(token: str | None) -> bool:
-        return not settings.token or hmac.compare_digest(token or "", settings.token)
-
-    def require_token(x_armario_token: str | None = Header(default=None)) -> None:
-        if not token_ok(x_armario_token):
+    def require_token(x_armario_token: str | None = Header(default=None)) -> str:
+        """The calling user's name ("default" when no tokens are configured)."""
+        if not users.required:
+            return "default"
+        name = users.who(x_armario_token)
+        if name is None:
             raise HTTPException(401, "invalid or missing token")
+        return name
 
     @app.get("/health")
     def health(x_armario_token: str | None = Header(default=None)):
+        user = users.who(x_armario_token) if users.required else "default"
         return {
             "status": "ok",
-            "token_required": bool(settings.token),
-            "token_ok": token_ok(x_armario_token),
+            "token_required": users.required,
+            "token_ok": user is not None,
+            "user": user,
             "models_loaded": getattr(models, "loaded", {}),
             "rembg_model": getattr(models, "rembg_model", None) or settings.rembg_model,
             "clip_model": settings.clip_model,
@@ -137,7 +142,7 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
     def rescore(req: RescoreRequest):
         """New style_scores for stored items, without re-uploading images."""
         stored = store.all()
-        wanted = stored if req.item_ids is None else {i: stored[i] for i in req.item_ids if i in stored}
+        wanted = {i: stored[i] for i in req.item_ids if i in stored}
         styles = [s.model_dump() for s in req.styles]
         return {"scores": {item_id: style_scores(models, emb, styles) for item_id, emb in wanted.items()}}
 
@@ -155,18 +160,19 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         return {"explanations": out}
 
     @app.post("/backup", dependencies=[Depends(require_token)])
-    def backup(snapshot: UploadFile = File(...)):
-        """Store a full app snapshot (.zip) and keep the newest max_backups."""
+    def backup(snapshot: UploadFile = File(...), user: str = Depends(require_token)):
+        """Store a full app snapshot (.zip) in data/backups/<user>/ and keep that user's newest max_backups."""
         limit = settings.max_backup_mb * 1024 * 1024
         data = snapshot.file.read(limit + 1)
         if len(data) > limit:
             raise HTTPException(413, f"backup larger than {settings.max_backup_mb} MB")
         if data[:4] != b"PK\x03\x04":
             raise HTTPException(415, "backup must be a zip")
-        backups_dir.mkdir(parents=True, exist_ok=True)
+        folder = backups_dir / user
+        folder.mkdir(parents=True, exist_ok=True)
         name = datetime.now().strftime("armario-%Y%m%d-%H%M%S-%f.zip")
-        (backups_dir / name).write_bytes(data)
-        files = sorted(backups_dir.glob("armario-*.zip"))
+        (folder / name).write_bytes(data)
+        files = sorted(folder.glob("armario-*.zip"))
         for old in files[: -settings.max_backups]:
             old.unlink()
         return {"saved": name, "kept": min(len(files), settings.max_backups), "bytes": len(data)}

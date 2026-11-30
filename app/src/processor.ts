@@ -26,10 +26,24 @@ export function setConfig(c: ProcessorConfig) {
   localStorage.setItem(CONFIG_KEY, JSON.stringify({ url: c.url.trim().replace(/\/+$/, ''), token: c.token.trim() }))
 }
 
+/** "armario:<base64url JSON {u, t, n}>" from `python -m armario_processor.users add NAME`. */
+export function parseConnectionCode(code: string): (ProcessorConfig & { name: string }) | null {
+  const m = code.trim().match(/^armario:([A-Za-z0-9_-]+)$/)
+  if (!m) return null
+  try {
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/')
+    const d = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)))
+    return typeof d.u === 'string' && typeof d.t === 'string' ? { url: d.u, token: d.t, name: String(d.n ?? '') } : null
+  } catch {
+    return null
+  }
+}
+
 export interface Health {
   status: string
   token_required: boolean
   token_ok: boolean
+  user: string | null
   models_loaded: { rembg: boolean; clip: boolean }
   rembg_model: string
   stored_embeddings: number

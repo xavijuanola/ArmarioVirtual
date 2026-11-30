@@ -28,7 +28,8 @@ def test_rescore_all_and_subset(tmp_path, fake_models):
     c = make(tmp_path, fake_models)
     add(c, A)
     add(c, B)
-    all_ = c.post("/rescore", json={"styles": STYLES}).json()["scores"]
+    assert c.post("/rescore", json={"styles": STYLES}).status_code == 422  # item_ids are required
+    all_ = c.post("/rescore", json={"styles": STYLES, "item_ids": [A, B]}).json()["scores"]
     assert set(all_) == {A, B} and set(all_[A]) == {"casual", "nuevo"}
     sub = c.post("/rescore", json={"styles": STYLES, "item_ids": [B, "unknown"]}).json()["scores"]
     assert set(sub) == {B}
@@ -93,12 +94,12 @@ def test_backup_keeps_last_n(tmp_path, fake_models):
     for _ in range(5):
         r = c.post("/backup", files={"snapshot": ("b.zip", zip_bytes(), "application/zip")})
         assert r.status_code == 200
-    assert len(list((tmp_path / "backups").glob("armario-*.zip"))) == 3
+    assert len(list((tmp_path / "backups" / "default").glob("armario-*.zip"))) == 3
     assert c.post("/backup", files={"snapshot": ("b.zip", b"not a zip", "application/zip")}).status_code == 415
 
 
 def test_new_endpoints_require_token(tmp_path, fake_models):
     c = make(tmp_path, fake_models, chat=lambda s, u: "{}", token="t")
-    assert c.post("/rescore", json={"styles": STYLES}).status_code == 401
+    assert c.post("/rescore", json={"styles": STYLES, "item_ids": []}).status_code == 401
     assert c.post("/explain", json=outfit_req()).status_code == 401
     assert c.post("/backup", files={"snapshot": ("b.zip", zip_bytes(), "application/zip")}).status_code == 401

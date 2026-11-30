@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { btnPrimary, btnSecondary } from '../components/ui'
 import { exportZip, importZip } from '../backup'
 import { db } from '../db'
-import { getConfig, setConfig } from '../processor'
+import { getConfig, parseConnectionCode, setConfig } from '../processor'
 import { runQueue, useProcessorStatus } from '../queue'
 import StyleEditor from '../components/StyleEditor'
 import { setPrefs, usePrefs } from '../prefs'
@@ -30,6 +30,15 @@ export default function Settings() {
   const prefs = usePrefs()
   const [cfg, setCfg] = useState(getConfig)
   const saveCfg = () => { setConfig(cfg); setCfg(getConfig()); void runQueue() }
+  const [code, setCode] = useState('')
+  const connect = () => {
+    const c = parseConnectionCode(code)
+    if (!c) return setMsg('Código de conexión no válido.')
+    setConfig(c)
+    setCfg(getConfig())
+    setCode('')
+    void runQueue()
+  }
 
   const refreshStorage = async () => {
     setPersisted(navigator.storage?.persisted ? await navigator.storage.persisted() : null)
@@ -77,6 +86,17 @@ export default function Settings() {
 
       <section className="space-y-3 rounded-2xl bg-white p-4">
         <h2 className="font-medium">PC (procesador)</h2>
+        <div className="flex gap-2">
+          <input
+            className="min-w-0 flex-1 rounded-xl border border-stone-300 p-2.5 text-sm"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Pega aquí tu código de conexión (armario:…)"
+            autoCapitalize="off"
+            autoCorrect="off"
+          />
+          <button className={btnSecondary} disabled={!code.trim()} onClick={connect}>Conectar</button>
+        </div>
         <label className="block space-y-1 text-sm">
           <span className="text-stone-500">Dirección</span>
           <input
@@ -104,7 +124,7 @@ export default function Settings() {
           <button className={btnPrimary} disabled={pc.busy} onClick={saveCfg}>Guardar y comprobar</button>
           <span className="text-sm">
             {pc.busy ? 'Comprobando…' : pc.reachable === null ? 'Sin comprobar' : pc.reachable && pc.message === 'Conectado'
-              ? <b className="text-emerald-700">Conectado</b>
+              ? <b className="text-emerald-700">Conectado{pc.health?.user && pc.health.user !== 'default' ? ` como ${pc.health.user}` : ''}</b>
               : <b className="text-amber-700">{pc.message}</b>}
           </span>
         </div>

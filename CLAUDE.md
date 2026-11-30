@@ -155,3 +155,9 @@ Repo skeleton (`app/`: Vite 8 + React 19 + TS + Tailwind v4 + vite-plugin-pwa, H
 - README rewritten (setup, models, Ollama pull, Tailscale serve, Pages deploy, installing on iOS/Android, backups, API).
 
 All phases complete.
+
+### Sharing with family (user request, approved: 3 users now, may grow)
+- No accounts in the app: each phone keeps its own data. Per-person tokens in `processor/data/users.json` (0600, re-read on change), managed with `make user-add/users/user-code/user-remove`; legacy `ARMARIO_TOKEN` = user "owner". Users: xavi (previous token), mama, pareja.
+- Connection code `armario:<base64url {u,t,n}>` pasted in Ajustes -> PC (iOS home-screen apps do not share storage with Safari, so links would not work).
+- Backups per user (`data/backups/<name>/`, 10 each); `/rescore` requires `item_ids`; `/health` returns `user`.
+- Decision: host the app on GitHub Pages (works and updates with the PC off); Tailscale only for the processor. `make service-install` = systemd user unit for the processor on 127.0.0.1:8000.
