@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { btnPrimary, btnSecondary } from '../components/ui'
 import { exportZip, importZip } from '../backup'
 import { db } from '../db'
+import { getConfig, setConfig } from '../processor'
+import { runQueue, useProcessorStatus } from '../queue'
 
 const mb = (n?: number) => (n == null ? '?' : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
@@ -17,6 +19,14 @@ export default function Settings() {
     outfits: await db.outfits.count(),
     wearlogs: await db.wearlogs.count(),
   }))
+  const queue = useLiveQuery(async () => {
+    const byStatus = { pending: 0, processing: 0, review: 0, error: 0 }
+    await db.queue.each((e) => { byStatus[e.status]++ })
+    return byStatus
+  })
+  const pc = useProcessorStatus()
+  const [cfg, setCfg] = useState(getConfig)
+  const saveCfg = () => { setConfig(cfg); setCfg(getConfig()); void runQueue() }
 
   const refreshStorage = async () => {
     setPersisted(navigator.storage?.persisted ? await navigator.storage.persisted() : null)
@@ -58,6 +68,53 @@ export default function Settings() {
         {counts && (
           <div className="text-sm text-stone-600">
             {counts.items} prendas · {counts.outfits} outfits · {counts.wearlogs} registros de uso
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3 rounded-2xl bg-white p-4">
+        <h2 className="font-medium">PC (procesador)</h2>
+        <label className="block space-y-1 text-sm">
+          <span className="text-stone-500">Dirección</span>
+          <input
+            className="w-full rounded-xl border border-stone-300 p-2.5"
+            value={cfg.url}
+            onChange={(e) => setCfg({ ...cfg, url: e.target.value })}
+            placeholder="https://mi-pc.tailnet.ts.net:8443"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+          />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span className="text-stone-500">Token (opcional)</span>
+          <input
+            className="w-full rounded-xl border border-stone-300 p-2.5"
+            type="password"
+            value={cfg.token}
+            onChange={(e) => setCfg({ ...cfg, token: e.target.value })}
+            autoCapitalize="off"
+            autoCorrect="off"
+          />
+        </label>
+        <div className="flex items-center gap-3">
+          <button className={btnPrimary} disabled={pc.busy} onClick={saveCfg}>Guardar y comprobar</button>
+          <span className="text-sm">
+            {pc.busy ? 'Comprobando…' : pc.reachable === null ? 'Sin comprobar' : pc.reachable && pc.message === 'Conectado'
+              ? <b className="text-emerald-700">Conectado</b>
+              : <b className="text-amber-700">{pc.message}</b>}
+          </span>
+        </div>
+        {pc.health && (
+          <div className="text-xs text-stone-500">
+            Modelos en memoria: {pc.health.models_loaded.rembg || pc.health.models_loaded.clip ? 'sí' : 'no (se cargan con la primera foto)'}
+            {' · '}{pc.health.stored_embeddings} prendas procesadas en el PC
+          </div>
+        )}
+        {pc.lastCheck && <div className="text-xs text-stone-500">Última comprobación: {pc.lastCheck.toLocaleTimeString('es-ES')}</div>}
+        {queue && (
+          <div className="text-sm text-stone-600">
+            Cola: {queue.pending + queue.processing} pendientes · {queue.review} por revisar · {queue.error} con error
           </div>
         )}
       </section>

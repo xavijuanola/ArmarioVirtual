@@ -120,5 +120,13 @@ Repo skeleton (`app/`: Vite 8 + React 19 + TS + Tailwind v4 + vite-plugin-pwa, H
 - Vite `server`/`preview.allowedHosts` include `".ts.net"`.
 - `make preview` (build + `vite preview --host`).
 
+### Phase 2: done
+- `processor/` (uv, Python 3.10, torch cu126): `/health`, `/process` (multipart `item_id`, `photo`, optional `styles` JSON), token header `X-Armario-Token`, CORS from `ARMARIO_ALLOWED_ORIGINS`, lazy models released after `ARMARIO_MODEL_IDLE_SECONDS`, embeddings in `data/embeddings.sqlite`. Weights live in `processor/data/models` (HF_HOME/U2NET_HOME set in `armario_processor/__init__.py`). Run with `uvicorn armario_processor.main:create_app --factory`.
+- Formality/warmth = 0.6 * per-subcategory prior + 0.4 * zero-shot expected value; seasons derived from warmth. Label sets in `taxonomy.py` must match `app/src/taxonomy.ts` (`tests/test_taxonomy.py` checks via node).
+- Client: Dexie v2 `queue` table, `src/processor.ts` (HTTP client), `src/queue.ts` (runner: health on open/foreground + every 60 s while pending), `/review` screen (also manual tagging of unprocessed photos), PC section in Settings. Photos downscaled to 2048 px before queueing. Queue is not part of the `.zip` backup.
+- `style_scores` is `{}` until Phase 3 sends the style list.
+- Measured (RTX 4090, 12 MP synthetic): warm 0.55 s, cold 8.5 s incl. model load.
+- Playwright: `app/playwright.config.ts` + `app/e2e/queue.spec.ts` (`npm run e2e`) spawns the real processor on :8799.
+
 ### Next
-Phase 2: processor service (`/process`, `/health`), upload queue, review screen, measured timings. Models to download: BiRefNet (~1 GB) and marqo-fashionSigLIP (~0.8 GB), both under the 5 GB limit.
+Phase 3: engine (style definitions, filters, scoring, "does this match?"), manual builder, history, with Vitest tests.

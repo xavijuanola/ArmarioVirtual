@@ -7,3 +7,5 @@ dev-dist/
 __pycache__/
 .pytest_cache/
 processor/data/
+test-results/
+playwright-report/

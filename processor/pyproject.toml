@@ -1,0 +1,37 @@
+[project]
+name = "armario-processor"
+version = "0.1.0"
+description = "Local ML service for Armario: background removal, tagging, colors, style scores."
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "pydantic-settings>=2.4",
+    "pillow>=10.4",
+    "numpy>=1.26",
+    "rembg[gpu]>=2.0.60",
+    "open-clip-torch>=2.29",
+    "torch>=2.5",
+    "torchvision>=0.20",
+    "transformers>=5.20.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+torchvision = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs the real models (downloads them on first run)"]

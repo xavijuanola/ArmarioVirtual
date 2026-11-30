@@ -1,0 +1,107 @@
+// Upload queue: photos wait in IndexedDB until the PC processor is reachable.
+// Health check on app open (and when it comes back to the foreground) and every 60 s while photos are pending.
+import { useSyncExternalStore } from 'react'
+import { db, newId } from './db'
+import { resizeImage } from './images'
+import { health, HttpError, NetworkError, processPhoto, type Health } from './processor'
+
+const POLL_MS = 60_000
+const UPLOAD_PX = 2048
+
+export interface ProcessorStatus {
+  reachable: boolean | null // null = not checked yet
+  health?: Health
+  message: string
+  busy: boolean
+  lastCheck?: Date
+}
+
+let status: ProcessorStatus = { reachable: null, message: 'Sin comprobar', busy: false }
+const listeners = new Set<() => void>()
+const setStatus = (s: Partial<ProcessorStatus>) => {
+  status = { ...status, ...s }
+  listeners.forEach((l) => l())
+}
+
+export function useProcessorStatus(): ProcessorStatus {
+  return useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => status)
+}
+
+export async function enqueue(files: File[]) {
+  for (const f of files) {
+    await db.queue.add({
+      id: newId(),
+      photo: await resizeImage(f, UPLOAD_PX, 0.9),
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    })
+  }
+  void runQueue()
+}
+
+let running: Promise<void> | null = null
+
+/** Check the processor and process every pending photo. Safe to call often; runs one at a time. */
+export function runQueue(): Promise<void> {
+  running ??= (async () => {
+    try {
+      await drain()
+    } finally {
+      running = null
+    }
+  })()
+  return running
+}
+
+async function drain() {
+  setStatus({ busy: true })
+  try {
+    const h = await health()
+    setStatus({ reachable: true, health: h, lastCheck: new Date() })
+    if (h.token_required && !h.token_ok) return setStatus({ message: 'Token incorrecto' })
+    setStatus({ message: 'Conectado' })
+  } catch (e) {
+    return setStatus({ reachable: false, health: undefined, lastCheck: new Date(), message: (e as Error).message })
+  } finally {
+    setStatus({ busy: false })
+  }
+
+  for (;;) {
+    const entry = await db.queue.where('status').equals('pending').first()
+    if (!entry) return
+    await db.queue.update(entry.id, { status: 'processing', error: undefined })
+    setStatus({ busy: true, message: 'Procesando…' })
+    try {
+      const result = await processPhoto(entry.id, entry.photo)
+      await db.queue.update(entry.id, { status: 'review', result })
+      setStatus({ message: 'Conectado' })
+    } catch (e) {
+      if (e instanceof NetworkError || (e instanceof HttpError && e.status === 401)) {
+        // PC went away or token changed: keep the photo pending for the next check.
+        await db.queue.update(entry.id, { status: 'pending' })
+        return setStatus({ reachable: e instanceof HttpError, message: e.message })
+      }
+      await db.queue.update(entry.id, { status: 'error', error: (e as Error).message })
+    } finally {
+      setStatus({ busy: false })
+    }
+  }
+}
+
+export async function retry(id: string) {
+  await db.queue.update(id, { status: 'pending', error: undefined })
+  void runQueue()
+}
+
+/** Start the background checks. Called once from main.tsx. */
+export async function startQueue() {
+  // A request interrupted by closing the app leaves entries stuck in 'processing'.
+  await db.queue.where('status').equals('processing').modify({ status: 'pending' })
+  void runQueue()
+  setInterval(async () => {
+    if ((await db.queue.where('status').equals('pending').count()) > 0) void runQueue()
+  }, POLL_MS)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void runQueue()
+  })
+}

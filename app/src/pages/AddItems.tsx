@@ -1,93 +1,89 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import ItemForm, { emptyAttributes } from '../components/ItemForm'
+import { Link, useNavigate } from 'react-router-dom'
 import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
-import { db, EDITABLE_FIELDS, newId, type ItemAttributes } from '../db'
-import { resizeImage } from '../images'
+import { db, type QueueEntry } from '../db'
+import { enqueue, retry, runQueue, useProcessorStatus } from '../queue'
+
+const STATUS_LABEL: Record<QueueEntry['status'], string> = {
+  pending: 'En cola',
+  processing: 'Procesando…',
+  review: 'Lista para revisar',
+  error: 'Error',
+}
 
 export default function AddItems() {
   const navigate = useNavigate()
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
-  const [pending, setPending] = useState<File[]>([])
-  const [attrs, setAttrs] = useState<ItemAttributes>(emptyAttributes)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(0)
+  const [adding, setAdding] = useState(false)
+  const queue = useLiveQuery(() => db.queue.orderBy('created_at').toArray(), [])
+  const pc = useProcessorStatus()
+  const toReview = queue?.filter((e) => e.status === 'review').length ?? 0
+  const waiting = queue?.filter((e) => e.status === 'pending' || e.status === 'processing').length ?? 0
 
-  const addFiles = (list: FileList | null) => {
-    if (list?.length) setPending((p) => [...p, ...Array.from(list)])
-  }
-  const next = () => {
-    setPending((p) => p.slice(1))
-    setAttrs((a) => ({ ...a, colors: [], notes: '' })) // keep category etc. for batches
-  }
-
-  const save = async () => {
-    const photo = pending[0]
-    setSaving(true)
+  const addFiles = async (list: FileList | null) => {
+    if (!list?.length) return
+    setAdding(true)
     try {
-      await db.items.add({
-        id: newId(),
-        images: { cutout: photo, thumbnail: await resizeImage(photo, 256) },
-        ...attrs,
-        style_scores: {},
-        confidences: {},
-        user_edited_fields: [...EDITABLE_FIELDS], // every attribute was set by hand
-        times_worn: 0,
-        last_worn: null,
-        created_at: new Date().toISOString(),
-      })
-      setSaved((n) => n + 1)
-      next()
+      await enqueue(Array.from(list))
     } catch (e) {
-      alert(`No se pudo guardar: ${(e as Error).message}`)
+      alert(`No se pudo añadir: ${(e as Error).message}`)
     } finally {
-      setSaving(false)
+      setAdding(false)
     }
-  }
-
-  const inputs = (
-    <>
-      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
-      <input ref={gallery} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
-    </>
-  )
-
-  if (pending.length === 0) {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Añadir prendas</h1>
-        {inputs}
-        {saved > 0 && (
-          <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-            {saved} {saved === 1 ? 'prenda guardada' : 'prendas guardadas'}.{' '}
-            <button className="font-medium underline" onClick={() => navigate('/')}>Ver armario</button>
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <button className={`${btnPrimary} py-8`} onClick={() => camera.current?.click()}>Hacer foto</button>
-          <button className={`${btnSecondary} py-8`} onClick={() => gallery.current?.click()}>Elegir de la galería</button>
-        </div>
-        <p className="text-sm text-stone-500">Puedes elegir varias fotos a la vez. Una prenda por foto.</p>
-      </div>
-    )
   }
 
   return (
     <div className="space-y-4">
-      {inputs}
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-2xl font-semibold">Etiquetar</h1>
-        <span className="text-sm text-stone-500">{pending.length} pendiente{pending.length > 1 ? 's' : ''}</span>
+      <h1 className="text-2xl font-semibold">Añadir prendas</h1>
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
+      <input ref={gallery} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
+
+      <div className="grid grid-cols-2 gap-3">
+        <button className={`${btnPrimary} py-8`} disabled={adding} onClick={() => camera.current?.click()}>Hacer foto</button>
+        <button className={`${btnSecondary} py-8`} disabled={adding} onClick={() => gallery.current?.click()}>Elegir de la galería</button>
       </div>
-      <BlobImage blob={pending[0]} className="max-h-72 w-full rounded-2xl bg-white object-contain" />
-      <ItemForm value={attrs} onChange={setAttrs} />
-      <div className="sticky bottom-20 grid grid-cols-2 gap-3 pt-2">
-        <button className={btnSecondary} onClick={next} disabled={saving}>Descartar</button>
-        <button className={btnPrimary} onClick={save} disabled={saving || attrs.colors.length === 0}>
-          {saving ? 'Guardando…' : 'Guardar'}
+      <p className="text-sm text-stone-500">Una prenda por foto, sobre un fondo liso. Puedes elegir varias a la vez.</p>
+
+      {toReview > 0 && (
+        <button className={`${btnPrimary} w-full bg-emerald-700`} onClick={() => navigate('/review')}>
+          Revisar {toReview} {toReview === 1 ? 'prenda' : 'prendas'}
         </button>
-      </div>
+      )}
+
+      {waiting > 0 && (
+        <div className={`rounded-xl p-3 text-sm ${pc.reachable ? 'bg-sky-50 text-sky-900' : 'bg-amber-50 text-amber-900'}`}>
+          {pc.reachable
+            ? `PC conectado. ${pc.message}`
+            : `PC no disponible (${pc.message}). Las fotos se procesarán solas cuando vuelva a estar accesible.`}{' '}
+          {!pc.busy && <button className="font-medium underline" onClick={() => runQueue()}>Reintentar ahora</button>}
+        </div>
+      )}
+
+      {!!queue?.length && (
+        <ul className="divide-y divide-stone-200 rounded-2xl bg-white">
+          {queue.map((e) => (
+            <li key={e.id} className="flex items-center gap-3 p-3">
+              <BlobImage blob={e.result?.images.thumbnail ?? e.photo} className="h-14 w-14 shrink-0 rounded-lg bg-stone-100 object-contain" />
+              <div className="min-w-0 flex-1">
+                <div className={`text-sm font-medium ${e.status === 'error' ? 'text-red-700' : ''}`}>{STATUS_LABEL[e.status]}</div>
+                {e.error && <div className="truncate text-xs text-stone-500">{e.error}</div>}
+              </div>
+              <div className="flex shrink-0 gap-3 text-sm">
+                {e.status === 'review' && <Link className="font-medium underline" to={`/review/${e.id}`}>Revisar</Link>}
+                {e.status === 'error' && <button className="underline" onClick={() => retry(e.id)}>Reintentar</button>}
+                {(e.status === 'pending' || e.status === 'error') && (
+                  <Link className="underline" to={`/review/${e.id}`}>A mano</Link>
+                )}
+                {e.status !== 'processing' && (
+                  <button className="text-stone-500 underline" onClick={() => db.queue.delete(e.id)}>Quitar</button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

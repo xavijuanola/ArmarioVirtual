@@ -1,0 +1,36 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from . import DATA_DIR
+
+PROCESSOR_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=PROCESSOR_DIR / ".env", env_prefix="ARMARIO_", extra="ignore")
+
+    # Optional shared secret; when set, every endpoint except /health requires the X-Armario-Token header.
+    token: str = ""
+    # Comma-separated list of origins allowed by CORS.
+    allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173", "http://localhost:4173"]
+    rembg_model: str = "birefnet-general"
+    rembg_fallback_model: str = "u2net"
+    clip_model: str = "hf-hub:Marqo/marqo-fashionSigLIP"
+    # Models are released from VRAM after this many seconds without requests.
+    model_idle_seconds: int = 600
+    max_upload_mb: int = 30
+    data_dir: Path = DATA_DIR
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _split(cls, v: object) -> object:
+        return [o.strip().rstrip("/") for o in v.split(",") if o.strip()] if isinstance(v, str) else v
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

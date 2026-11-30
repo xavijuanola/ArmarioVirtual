@@ -50,16 +50,38 @@ export interface WearLog {
   date: string // YYYY-MM-DD
 }
 
+/** What the processor predicted for a photo, ready to review before it becomes an Item. */
+export interface ProcessedItem {
+  images: ItemImages
+  attributes: ItemAttributes
+  style_scores: Record<string, number>
+  confidences: Record<string, number>
+}
+
+/** A photo waiting to be processed by the PC (or reviewed). Its id becomes the Item id. */
+export interface QueueEntry {
+  id: string
+  photo: Blob // downscaled to 2048 px on the phone
+  status: 'pending' | 'processing' | 'review' | 'error'
+  error?: string
+  result?: ProcessedItem
+  created_at: string
+}
+
 export const db = new Dexie('armario') as Dexie & {
   items: EntityTable<Item, 'id'>
   outfits: EntityTable<Outfit, 'id'>
   wearlogs: EntityTable<WearLog, 'id'>
+  queue: EntityTable<QueueEntry, 'id'>
 }
 
 db.version(1).stores({
   items: 'id, category, created_at',
   outfits: 'id, created_at, favorite',
   wearlogs: '++id, date',
+})
+db.version(2).stores({
+  queue: 'id, status, created_at',
 })
 
 // Attributes the user can edit; edited ones are recorded in user_edited_fields.

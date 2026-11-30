@@ -1,8 +1,11 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom'
+import { db } from './db'
 import Wardrobe from './pages/Wardrobe'
 import ItemDetail from './pages/ItemDetail'
 import AddItems from './pages/AddItems'
 import Settings from './pages/Settings'
+import Review from './pages/Review'
 
 const TABS = [
   { to: '/', label: 'Armario', icon: 'M4 5h16v14H4zM12 5v14' },
@@ -11,6 +14,7 @@ const TABS = [
 ]
 
 export default function App() {
+  const toReview = useLiveQuery(() => db.queue.where('status').equals('review').count(), [], 0)
   return (
     <HashRouter>
       <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
@@ -19,6 +23,8 @@ export default function App() {
             <Route path="/" element={<Wardrobe />} />
             <Route path="/item/:id" element={<ItemDetail />} />
             <Route path="/add" element={<AddItems />} />
+            <Route path="/review" element={<Review />} />
+            <Route path="/review/:id" element={<Review />} />
             <Route path="/settings" element={<Settings />} />
           </Routes>
         </main>
@@ -33,9 +39,16 @@ export default function App() {
                   `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs ${isActive ? 'text-stone-900' : 'text-stone-400'}`
                 }
               >
-                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <path d={t.icon} />
-                </svg>
+                <span className="relative">
+                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                    <path d={t.icon} />
+                  </svg>
+                  {t.to === '/add' && toReview > 0 && (
+                    <span className="absolute -top-1 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-emerald-600 px-1 text-[10px] text-white">
+                      {toReview}
+                    </span>
+                  )}
+                </span>
                 {t.label}
               </NavLink>
             ))}

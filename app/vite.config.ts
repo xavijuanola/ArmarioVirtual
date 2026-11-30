@@ -28,5 +28,5 @@ export default defineConfig({
   ],
   server: { allowedHosts: ['.ts.net'] },
   preview: { allowedHosts: ['.ts.net'] },
-  test: { environment: 'node' },
+  test: { environment: 'node', include: ['src/**/*.test.ts'] },
 })
