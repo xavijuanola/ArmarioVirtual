@@ -132,3 +132,17 @@ export async function logWear(itemIds: string[], date = todayISO()) {
     })
   })
 }
+
+/** Undo a wear log entry and recompute the items' counters. */
+export async function unlogWear(logId: number) {
+  await db.transaction('rw', db.wearlogs, db.items, async () => {
+    const entry = await db.wearlogs.get(logId)
+    if (!entry) return
+    await db.wearlogs.delete(logId)
+    const rest = await db.wearlogs.toArray()
+    for (const id of entry.item_ids) {
+      const dates = rest.filter((w) => w.item_ids.includes(id)).map((w) => w.date).sort()
+      await db.items.update(id, { times_worn: dates.length, last_worn: dates.at(-1) ?? null })
+    }
+  })
+}

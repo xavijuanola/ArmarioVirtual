@@ -57,7 +57,7 @@ export default function Builder() {
       explanation: '',
       created_at: new Date().toISOString(),
     })
-    navigate('/history')
+    navigate('/outfits')
   }
 
   return (
