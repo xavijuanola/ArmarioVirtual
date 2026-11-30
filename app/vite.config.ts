@@ -13,16 +13,32 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
+        id: base,
         name: 'Armario',
         short_name: 'Armario',
+        description: 'Tu armario virtual: qué ponerte, en segundos.',
         lang: 'es',
         start_url: base,
         scope: base,
         display: 'standalone',
+        orientation: 'portrait',
         background_color: '#f5f5f4',
         theme_color: '#1c1917',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+        ],
+      },
+      workbox: {
+        // Offline-first: the whole app shell is precached; data lives in IndexedDB.
+        // Calls to the PC processor are cross-origin and never cached.
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
       },
     }),
   ],

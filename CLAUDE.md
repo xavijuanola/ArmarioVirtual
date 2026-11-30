@@ -148,5 +148,10 @@ Repo skeleton (`app/`: Vite 8 + React 19 + TS + Tailwind v4 + vite-plugin-pwa, H
 - Mirror photo -> day outfit: `POST /identify` (multipart `photo` + `items` [{id, category}]) segments clothes with `mattmdjaga/segformer_b2_clothes` (109 MB, license "other", ATR-trained; lazy + idle release like the other models), embeds each region with fashionSigLIP and returns top candidates per region (upper -> top/outerwear/knitwear, lower, shoes, hat, scarf, bag) among items the phone sent. ~45 ms warm.
 - Client: queue entries with `kind: 'wear'` (History -> "Foto de hoy"), `/wear/:id` confirmation (preselect only if similarity >= 0.6 and margin >= 0.03 over the 2nd), saved as WearLog with optional `photo` Blob (data model change approved by the user). Backup zip stores wear photos as `images/wear-<id>.webp`.
 
-### Next
-Phase 5: PWA polish (installable, offline-first service worker), GitHub Pages workflow, README (setup, Ollama, Tailscale, installing on iOS/Android), offline Playwright test.
+### Phase 5: done
+- PWA: PNG icons (192, 512, maskable 512, apple-touch 180) rendered from `public/icon.svg`; manifest with id/scope = BASE; Workbox precaches the whole shell (`navigateFallback: index.html`); iOS meta tags in `index.html`.
+- `.github/workflows/deploy.yml`: on push to `main` (paths app/**) or manual: npm ci, typecheck, vitest, build with `BASE=/<repo>/`, deploy to Pages. Local branch is `master`; nothing pushed. Verified a `/ArmarioVirtual/` build loads and works offline.
+- `app/e2e/offline.spec.ts`: browser offline + unreachable processor; checks SW control, deck like/wear, wardrobe filter + edit, builder, match, history, export, and that photos/mirror photos wait in the queue.
+- README rewritten (setup, models, Ollama pull, Tailscale serve, Pages deploy, installing on iOS/Android, backups, API).
+
+All phases complete.

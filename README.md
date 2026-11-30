@@ -1,75 +1,129 @@
 # Armario
 
-Local-first virtual wardrobe PWA (`app/`) with a local AI processing service on the PC (`processor/`, Phase 2).
+A local-first virtual wardrobe that decides what to wear, fast.
 
-## Development
+- **`app/`**: the phone app, a PWA (React + Vite + TypeScript + Tailwind). It stores everything in IndexedDB and runs
+  all outfit logic on the device (`app/src/engine/`), so it works fully offline: browse the wardrobe, get outfit
+  proposals by style, "¿Combina?", saved outfits and the wear history.
+- **`processor/`**: a FastAPI service on the PC (Python + `uv`, NVIDIA GPU). It is only needed to process new photos:
+  background removal, tagging, colors, style scores, recognizing the outfit in a mirror photo, LLM explanations and
+  backups. All models run locally; photos never leave your devices.
 
-```sh
-make dev         # app (Vite, 0.0.0.0:5173) + processor (FastAPI, 0.0.0.0:8000) with reload
-make test        # Vitest (app) + pytest (processor, includes a GPU test if CUDA is available)
-make preview     # production build + vite preview on 0.0.0.0:4173
-make processor   # processor alone, no reload (pair it with `make preview`)
-cd app && npm run e2e   # Playwright (system Chrome): upload queue against the real processor
-```
+## 1. PC setup
 
-## Processor (PC)
-
-Needs `uv` and an NVIDIA GPU (works on CPU too, slowly).
+Requirements: Ubuntu with an NVIDIA GPU and driver, [`uv`](https://docs.astral.sh/uv/), Node.js 24,
+[Ollama](https://ollama.com) (optional), [Tailscale](https://tailscale.com) (for using the phone away from home).
 
 ```sh
-cd processor
-uv sync                      # Python deps (torch CUDA 12.6 wheels, rembg, open_clip)
-cp .env.example .env         # set ARMARIO_TOKEN and ARMARIO_ALLOWED_ORIGINS
+git clone <this repo> && cd ArmarioVirtual
+cd app && npm ci && cd ..
+cd processor && uv sync && cp .env.example .env && cd ..
 ```
 
-Model weights download on first use into `processor/data/models/` (~1.8 GB: BiRefNet via rembg + Marqo/marqo-fashionSigLIP).
-Embeddings are stored in `processor/data/embeddings.sqlite`. Models are released from VRAM after
-`ARMARIO_MODEL_IDLE_SECONDS` (default 600) without requests. While loaded they use ~10 GB of VRAM
-(background removal is capped by `ARMARIO_REMBG_GPU_MEM_GB`).
+Edit `processor/.env`:
+- `ARMARIO_TOKEN`: a long random string (`python3 -c "import secrets; print(secrets.token_urlsafe(24))"`). The app
+  sends it as the `X-Armario-Token` header.
+- `ARMARIO_ALLOWED_ORIGINS`: every origin the app is opened from, comma-separated. For example
+  `https://<user>.github.io,https://<pc-name>.<tailnet>.ts.net,http://localhost:5173,http://localhost:4173`.
 
-Endpoints:
-- `GET /health`
-- `POST /process` (multipart: `item_id` UUID, `photo`, optional `styles` JSON)
-- `POST /rescore` (`{styles, item_ids?}`): new style scores from stored embeddings, no images
-- `POST /explain` (up to 5 outfits as JSON, no images): Spanish explanations from Ollama; only ids that were sent are accepted
-- `POST /identify` (multipart `photo` + `items` JSON): mirror photo -> candidate wardrobe items per body region (clothes segmentation with `mattmdjaga/segformer_b2_clothes`, ~110 MB, downloaded on first use)
-- `POST /backup` (multipart `snapshot` .zip): kept in `processor/data/backups/` (newest `ARMARIO_MAX_BACKUPS`, default 10)
+Models download into `processor/data/models/` on first use (nothing goes to `~/.cache`):
 
-Explanations need Ollama with the model from `ARMARIO_OLLAMA_MODEL` (default `qwen3:8b`, ~5.2 GB):
+| Model | Used for | Size |
+|---|---|---|
+| BiRefNet (`birefnet-general`, via rembg) | background removal | ~0.9 GB |
+| `Marqo/marqo-fashionSigLIP` | tagging, style scores, matching | ~0.8 GB |
+| `mattmdjaga/segformer_b2_clothes` | finding clothes in mirror photos | ~0.1 GB |
+| `qwen3:8b` (Ollama) | Spanish outfit explanations (optional) | ~5.2 GB |
 
 ```sh
-ollama pull qwen3:8b
+ollama pull qwen3:8b      # optional: without it the app keeps its own template explanations
 ```
 
-Without Ollama the app keeps its own template explanations.
-If `ARMARIO_TOKEN` is set, requests must send it as the `X-Armario-Token` header (set it in the app under Ajustes → PC).
+Models load on the first request and are released from VRAM after `ARMARIO_MODEL_IDLE_SECONDS` (default 600).
+While loaded they use about 10 GB of VRAM (`ARMARIO_REMBG_GPU_MEM_GB` caps background removal).
+Measured on an RTX 4090 with a 12 MP photo: ~0.55 s per item, ~8.5 s for the first one (model loading).
 
-Measured on an RTX 4090 with a 12 MP photo: ~0.55 s per item with models loaded; ~8.5 s for the first item
-(includes loading both models).
-
-## Testing on the phone
-
-**Same Wi-Fi (plain HTTP):** run `make preview` and open `http://<pc-lan-ip>:4173` on the phone.
-Plain HTTP is not a secure context, so the service worker (offline/install) is disabled there; the rest of the app works.
-
-**Via Tailscale (HTTPS, recommended):** with Tailscale running on both the PC and the phone:
+## 2. Running
 
 ```sh
-make preview                 # terminal 1
-tailscale serve --bg 4173    # terminal 2: proxies https://<pc-name>.<tailnet>.ts.net -> localhost:4173
-tailscale serve status       # shows the HTTPS URL
-tailscale serve reset        # stop serving
+make dev         # app (Vite, :5173) + processor (FastAPI, :8000), both with reload
+make preview     # production build of the app on :4173 (service worker enabled)
+make processor   # processor alone, no reload (pair it with `make preview` or GitHub Pages)
+make test        # Vitest (engine and app) + pytest (processor; includes a GPU test when CUDA is available)
+cd app && npm run e2e   # Playwright with the system Chrome: upload queue + full offline test
 ```
 
-Open the `https://<pc-name>.<tailnet>.ts.net` URL on the phone. Vite accepts `*.ts.net` hosts (`allowedHosts` in `app/vite.config.ts`).
+## 3. Reaching the PC from the phone (Tailscale)
 
-**Processor over Tailscale.** An HTTPS page can only call an HTTPS processor, so expose it on its own HTTPS port:
+The app is served over HTTPS (GitHub Pages or Tailscale), and an HTTPS page can only call an HTTPS processor.
+`tailscale serve` gives the PC a valid HTTPS certificate inside your tailnet. Install Tailscale on the PC and the
+phone and log in with the same account, then on the PC:
 
 ```sh
-make processor                        # terminal 3
-tailscale serve --bg --https=8443 8000
+make processor
+tailscale serve --bg --https=8443 8000      # https://<pc-name>.<tailnet>.ts.net:8443 -> processor
+tailscale serve status                      # prints the URL
 ```
 
-Then in the app, Ajustes → PC: `https://<pc-name>.<tailnet>.ts.net:8443` + the token from `processor/.env`.
-Add the page's origin (e.g. `https://<pc-name>.<tailnet>.ts.net`) to `ARMARIO_ALLOWED_ORIGINS`.
-Over plain-HTTP LAN use `http://<pc-lan-ip>:8000` instead (and add `http://<pc-lan-ip>:4173` to the allowed origins).
+In the app, Ajustes → PC: address `https://<pc-name>.<tailnet>.ts.net:8443` and the token from `processor/.env`,
+then "Guardar y comprobar". It should say "Conectado".
+
+To serve the app itself from the PC instead of GitHub Pages (useful while developing):
+
+```sh
+make preview
+tailscale serve --bg 4173                   # https://<pc-name>.<tailnet>.ts.net -> app
+```
+
+To stop: `tailscale serve --https=8443 off`, or `tailscale serve reset` for everything.
+
+On the same Wi-Fi without Tailscale you can use `http://<pc-lan-ip>:4173` with the processor at
+`http://<pc-lan-ip>:8000`. Plain HTTP disables the service worker, so you cannot install the app or use it offline that way.
+
+## 4. Deploying the app to GitHub Pages
+
+`.github/workflows/deploy.yml` type-checks, tests and builds `app/` with the base path `/<repo>/`, then publishes it
+on every push to `main` that touches `app/` (or by hand from the Actions tab).
+
+1. Push the repo to GitHub.
+2. Settings → Pages → Source: **GitHub Actions**.
+3. Push to `main`. The app is at `https://<user>.github.io/<repo>/`.
+4. Add `https://<user>.github.io` to `ARMARIO_ALLOWED_ORIGINS` and restart the processor.
+
+If Chrome on Android asks for permission to access devices on your local network when connecting to the PC, allow it.
+
+## 5. Installing the app on the phone
+
+Open the app URL (GitHub Pages or `https://<pc-name>.<tailnet>.ts.net`) once while online, then:
+
+- **iPhone (Safari)**: Share button → **Añadir a pantalla de inicio** → Añadir. Open it from the home screen icon.
+  Only Safari can install apps on iOS.
+- **Android (Chrome)**: menu ⋮ → **Instalar aplicación** (or **Añadir a pantalla de inicio**). Chrome may also offer
+  an install banner.
+
+After the first load the app works offline. Updates download in the background and apply the next time you open the app.
+
+Each address is a separate app with its own data: `…github.io/<repo>/` and `…ts.net` do not share the wardrobe.
+To move it, use Ajustes → Exportar .zip on one and Importar .zip on the other.
+
+## 6. Data and backups
+
+- Everything lives on the phone (IndexedDB). On the first run the app asks the browser for persistent storage;
+  Ajustes shows whether it was granted. On iOS it is usually granted once the app is installed on the home screen.
+- When the PC is reachable, the app pushes a full snapshot (data + images + styles) to `processor/data/backups/`
+  every 6 h and the PC keeps the last 10.
+- Ajustes → Exportar / Importar .zip for manual copies. Importing replaces all data on the phone.
+
+## Processor API
+
+All endpoints except `/health` require `X-Armario-Token` when `ARMARIO_TOKEN` is set. CORS only allows
+`ARMARIO_ALLOWED_ORIGINS`.
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /health` | | status, token check, loaded models |
+| `POST /process` | multipart `item_id` (UUID), `photo`, optional `styles` JSON | cutout + thumbnail (WebP), category, subcategory, colors, pattern, formality, seasons, warmth, style scores, confidences |
+| `POST /rescore` | `{styles, item_ids?}` | new style scores from stored embeddings (no images) |
+| `POST /explain` | up to 5 outfits as JSON (no images) | Spanish explanations from Ollama; only ids that were sent are accepted |
+| `POST /identify` | multipart `photo` (mirror photo), `items` JSON `[{id, category}]` | wardrobe candidates per body region |
+| `POST /backup` | multipart `snapshot` (.zip) | stored in `processor/data/backups/` |
