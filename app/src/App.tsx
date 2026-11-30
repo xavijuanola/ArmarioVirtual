@@ -1,0 +1,47 @@
+import { HashRouter, NavLink, Route, Routes } from 'react-router-dom'
+import Wardrobe from './pages/Wardrobe'
+import ItemDetail from './pages/ItemDetail'
+import AddItems from './pages/AddItems'
+import Settings from './pages/Settings'
+
+const TABS = [
+  { to: '/', label: 'Armario', icon: 'M4 5h16v14H4zM12 5v14' },
+  { to: '/add', label: 'Añadir', icon: 'M12 5v14M5 12h14' },
+  { to: '/settings', label: 'Ajustes', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2' },
+]
+
+export default function App() {
+  return (
+    <HashRouter>
+      <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+        <main className="flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-24">
+          <Routes>
+            <Route path="/" element={<Wardrobe />} />
+            <Route path="/item/:id" element={<ItemDetail />} />
+            <Route path="/add" element={<AddItems />} />
+            <Route path="/settings" element={<Settings />} />
+          </Routes>
+        </main>
+        <nav className="fixed inset-x-0 bottom-0 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+          <div className="mx-auto flex max-w-xl">
+            {TABS.map((t) => (
+              <NavLink
+                key={t.to}
+                to={t.to}
+                end
+                className={({ isActive }) =>
+                  `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs ${isActive ? 'text-stone-900' : 'text-stone-400'}`
+                }
+              >
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <path d={t.icon} />
+                </svg>
+                {t.label}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      </div>
+    </HashRouter>
+  )
+}
