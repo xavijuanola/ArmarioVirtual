@@ -153,7 +153,7 @@ All endpoints except `/health` require a user's token in `X-Armario-Token` once 
 | Endpoint | Body | Returns |
 |---|---|---|
 | `GET /health` | | status, token check, loaded models |
-| `POST /process` | multipart `item_id` (UUID), `photo`, optional `styles` JSON | cutout + thumbnail (WebP), category, subcategory, colors, pattern, formality, seasons, warmth, style scores, confidences |
+| `POST /process` | multipart `item_id` (UUID), `photo`, optional `styles` JSON and `items` JSON `[{id, category}]` (to report `similar`, possible duplicates) | cutout + thumbnail (WebP), category, subcategory, colors, pattern, formality, seasons, warmth, style scores, confidences |
 | `POST /rescore` | `{styles, item_ids}` | new style scores from stored embeddings (no images) |
 | `POST /explain` | up to 5 outfits as JSON (no images) | Spanish explanations from Ollama; only ids that were sent are accepted |
 | `POST /identify` | multipart `photo` (mirror photo), `items` JSON `[{id, category}]`, optional `new_ids` (UUIDs) and `styles` | wardrobe candidates per body region; a region that matches nothing well (< 0.6) also returns a processed new item (`proposal`) using one of `new_ids` |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptExplanations, editedFields, parseConnectionCode, preselected, toIdentified, toProcessedItem, type ProcessResponse } from './processor'
+import { acceptExplanations, likelyDuplicates, editedFields, parseConnectionCode, preselected, toIdentified, toProcessedItem, type ProcessResponse } from './processor'
 
 const response: ProcessResponse = {
   item_id: '0b6f1c1e-2f7e-4d9c-9a51-3f5f0c7e9a10',
@@ -100,5 +100,15 @@ describe('parseConnectionCode', () => {
     expect(parseConnectionCode('https://pc')).toBeNull()
     expect(parseConnectionCode('armario:!!!')).toBeNull()
     expect(parseConnectionCode('armario:' + btoa('{"x":1}'))).toBeNull()
+  })
+})
+
+describe('likelyDuplicates', () => {
+  it('uses a lower bar for items created from a mirror photo', () => {
+    const byId = new Map([['product', { notes: '' }], ['mirror', { notes: 'Creada desde una foto del día.' }]])
+    const sims = [{ item_id: 'product', similarity: 0.75 }, { item_id: 'mirror', similarity: 0.72 }, { item_id: 'gone', similarity: 0.99 }]
+    expect(likelyDuplicates(sims, byId).map((s) => s.item_id)).toEqual(['mirror'])
+    expect(likelyDuplicates([{ item_id: 'product', similarity: 0.85 }], byId)).toHaveLength(1)
+    expect(likelyDuplicates(undefined, byId)).toEqual([])
   })
 })

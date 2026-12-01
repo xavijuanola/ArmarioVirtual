@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ItemForm, { emptyAttributes } from '../components/ItemForm'
 import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
-import { db, EDITABLE_FIELDS, type ItemAttributes, type QueueEntry } from '../db'
+import { db, EDITABLE_FIELDS, mergeItems, type ItemAttributes, type QueueEntry } from '../db'
 import { resizeImage } from '../images'
-import { editedFields } from '../processor'
+import { editedFields, likelyDuplicates } from '../processor'
 import { CATEGORIES, PATTERNS, subcategoryLabel } from '../taxonomy'
 
 const LOW_CONFIDENCE = 0.5
@@ -24,6 +24,7 @@ export default function Review() {
   const [attrs, setAttrs] = useState<ItemAttributes>(emptyAttributes)
   const [loadedId, setLoadedId] = useState<string>()
   const [saving, setSaving] = useState(false)
+  const items = useLiveQuery(() => db.items.toArray(), [])
 
   useEffect(() => {
     if (entry && entry.id !== loadedId) {
@@ -46,7 +47,8 @@ export default function Review() {
 
   const done = () => navigate(id ? '/add' : '/review', { replace: true })
 
-  const save = async (e: QueueEntry) => {
+  // same: the garment is already in the wardrobe; keep 'new' or 'old' photo (the other item is merged into it).
+  const save = async (e: QueueEntry, same?: { id: string; keep: 'new' | 'old' }) => {
     setSaving(true)
     try {
       const r = e.result
@@ -66,6 +68,7 @@ export default function Review() {
         })
         await db.queue.delete(e.id)
       })
+      if (same) await (same.keep === 'new' ? mergeItems(e.id, same.id) : mergeItems(same.id, e.id))
       done()
     } catch (err) {
       alert(`No se pudo guardar: ${(err as Error).message}`)
@@ -81,6 +84,8 @@ export default function Review() {
   }
 
   const r = entry.result
+  const dupes = likelyDuplicates(r?.similar, new Map((items ?? []).map((i) => [i.id, i])))
+    .map((d) => ({ ...d, item: items!.find((i) => i.id === d.item_id)! }))
   const c = r?.confidences ?? {}
   const low = Object.entries(c).filter(([, v]) => v < LOW_CONFIDENCE).length > 0
 
@@ -95,6 +100,22 @@ export default function Review() {
           {low && ' Confianza baja: revisa los campos.'}
         </div>
       )}
+      {dupes.map((d) => (
+        <div key={d.item_id} className="space-y-2 rounded-xl bg-sky-50 p-3 text-sm text-sky-950">
+          <div className="flex items-center gap-3">
+            <BlobImage blob={d.item.images.thumbnail} className="h-16 w-16 shrink-0 rounded-lg bg-white object-contain" />
+            <div>
+              <div className="font-medium">¿Ya la tienes?</div>
+              <div className="text-xs">Se parece mucho a tu {subcategoryLabel(d.item.category, d.item.subcategory).toLowerCase()} ({Math.round(d.similarity * 100)} %), puesta {d.item.times_worn} {d.item.times_worn === 1 ? 'vez' : 'veces'}.</div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button className={`${btnSecondary} bg-white text-xs`} disabled={saving} onClick={() => save(entry, { id: d.item_id, keep: 'new' })}>Es la misma: usar esta foto</button>
+            <button className={`${btnSecondary} bg-white text-xs`} disabled={saving} onClick={() => save(entry, { id: d.item_id, keep: 'old' })}>Es la misma: dejar la foto antigua</button>
+          </div>
+          <div className="text-xs text-sky-800">Si es otra prenda, guárdala normal.</div>
+        </div>
+      ))}
       <ItemForm value={attrs} onChange={setAttrs} />
       <div className="sticky bottom-20 grid grid-cols-2 gap-3 pt-2">
         <button className={btnSecondary} onClick={discard} disabled={saving}>Descartar</button>

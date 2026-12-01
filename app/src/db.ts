@@ -58,6 +58,7 @@ export interface ProcessedItem {
   attributes: ItemAttributes
   style_scores: Record<string, number>
   confidences: Record<string, number>
+  similar?: { item_id: string; similarity: number }[] // the phone's items that look like this one
 }
 
 /** Which wardrobe items the PC recognized in a mirror photo, per body region. */
@@ -187,3 +188,36 @@ export const setLaundry = (id: string, inWash: boolean) => db.items.update(id, {
 
 /** "Lavadora hecha": everything in the wash is available again. */
 export const laundryDone = () => db.items.filter((i) => !!i.laundry_since).modify({ laundry_since: null })
+
+/** Swap `from` for `to` in a list of item ids, without duplicates. */
+export const replaceId = (ids: string[], from: string, to: string) => [...new Set(ids.map((i) => (i === from ? to : i)))]
+
+/**
+ * The surviving item after merging `other` into `survivor` (same garment twice): the survivor keeps its photo and
+ * predictions; fields the user corrected on `other` win where the survivor's were not corrected; notes are joined.
+ */
+export function mergedItem(survivor: Item, other: Item): Item {
+  const out: Item = { ...survivor }
+  const take = other.user_edited_fields.filter((f) => !survivor.user_edited_fields.includes(f)) as EditableField[]
+  for (const f of take) (out as unknown as Record<string, unknown>)[f] = other[f]
+  out.user_edited_fields = [...new Set([...survivor.user_edited_fields, ...take])]
+  const notes = [survivor.notes, other.notes].map((n) => (n === FROM_PHOTO_NOTE ? '' : n.trim())).filter(Boolean)
+  out.notes = [...new Set(notes)].join(' · ')
+  out.created_at = survivor.created_at < other.created_at ? survivor.created_at : other.created_at
+  out.laundry_since = survivor.laundry_since ?? other.laundry_since ?? null
+  return out
+}
+
+/** Merge two items that are the same garment: history and outfits move to the survivor, the other is deleted. */
+export async function mergeItems(survivorId: string, otherId: string) {
+  if (survivorId === otherId) return
+  await db.transaction('rw', db.items, db.outfits, db.wearlogs, async () => {
+    const [survivor, other] = await Promise.all([db.items.get(survivorId), db.items.get(otherId)])
+    if (!survivor || !other) throw new Error('Prenda no encontrada')
+    await db.wearlogs.filter((w) => w.item_ids.includes(otherId)).modify((w) => { w.item_ids = replaceId(w.item_ids, otherId, survivorId) })
+    await db.outfits.filter((o) => o.item_ids.includes(otherId)).modify((o) => { o.item_ids = replaceId(o.item_ids, otherId, survivorId) })
+    const dates = (await db.wearlogs.toArray()).filter((w) => w.item_ids.includes(survivorId)).map((w) => w.date).sort()
+    await db.items.put({ ...mergedItem(survivor, other), times_worn: dates.length, last_worn: dates.at(-1) ?? null })
+    await db.items.delete(otherId)
+  })
+}

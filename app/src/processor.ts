@@ -1,5 +1,5 @@
 // HTTP client for the PC processor. The app works without it; it is only needed to process new photos.
-import { EDITABLE_FIELDS, newId, type EditableField, type IdentifiedOutfit, type ItemAttributes, type ProcessedItem } from './db'
+import { EDITABLE_FIELDS, FROM_PHOTO_NOTE, newId, type EditableField, type IdentifiedOutfit, type ItemAttributes, type ProcessedItem } from './db'
 import type { Category, Pattern, Season } from './taxonomy'
 
 const CONFIG_KEY = 'armario.processor'
@@ -86,10 +86,13 @@ export async function health(cfg = getConfig()): Promise<Health> {
   return (await call('/health', { method: 'GET' }, HEALTH_TIMEOUT_MS, cfg)).json()
 }
 
-export async function processPhoto(id: string, photo: Blob, styles: { name: string; description: string }[] = []) {
+export async function processPhoto(
+  id: string, photo: Blob, styles: { name: string; description: string }[] = [], items: { id: string; category: string }[] = [],
+) {
   const form = new FormData()
   form.append('item_id', id)
   form.append('styles', JSON.stringify(styles))
+  form.append('items', JSON.stringify(items)) // the phone's items, to spot duplicates
   form.append('photo', photo, 'photo')
   const res = await call('/process', { method: 'POST', body: form }, PROCESS_TIMEOUT_MS)
   return toProcessedItem(await res.json())
@@ -115,6 +118,7 @@ export interface ProcessResponse {
   warmth: number
   style_scores: Record<string, number>
   confidences: Record<string, number>
+  similar?: { item_id: string; similarity: number }[]
 }
 
 export function toProcessedItem(r: ProcessResponse): ProcessedItem {
@@ -132,7 +136,20 @@ export function toProcessedItem(r: ProcessResponse): ProcessedItem {
     },
     style_scores: r.style_scores,
     confidences: r.confidences,
+    ...(r.similar?.length && { similar: r.similar }),
   }
+}
+
+/**
+ * Items that may be the same garment as a newly processed one. Mirror-photo items are compared with a lower bar:
+ * a crop of a worn garment is less similar to a product photo of it than two product photos are.
+ */
+export const DUPLICATE = { minSimilarity: 0.8, minFromPhoto: 0.68 }
+export function likelyDuplicates(similar: { item_id: string; similarity: number }[] | undefined, byId: Map<string, { notes: string }>) {
+  return (similar ?? []).filter((s) => {
+    const it = byId.get(s.item_id)
+    return !!it && s.similarity >= (it.notes === FROM_PHOTO_NOTE ? DUPLICATE.minFromPhoto : DUPLICATE.minSimilarity)
+  })
 }
 
 /** Fields whose reviewed value differs from the prediction; these are never overwritten later. */

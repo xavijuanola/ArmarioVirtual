@@ -118,6 +118,7 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         item_id: str = Form(...),
         photo: UploadFile = File(...),
         styles: str = Form("[]"),
+        items: str = Form("[]"),
     ):
         try:
             item_id = str(uuid.UUID(item_id))
@@ -125,8 +126,9 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
             raise HTTPException(422, "item_id must be a UUID")
         try:
             style_list = [s.model_dump() for s in STYLES.validate_json(styles)]
+            known = [i.id for i in IDENTIFY_ITEMS.validate_json(items)]
         except ValidationError as e:
-            raise HTTPException(422, f"invalid styles: {e.errors()[0]['msg']}")
+            raise HTTPException(422, f"invalid input: {e.errors()[0]['msg']}")
         data = photo.file.read(settings.max_upload_mb * 1024 * 1024 + 1)
         if len(data) > settings.max_upload_mb * 1024 * 1024:
             raise HTTPException(413, f"photo larger than {settings.max_upload_mb} MB")
@@ -134,6 +136,10 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
             result, emb = process(data, item_id, style_list, models)
         except UnidentifiedImageError:
             raise HTTPException(415, "unsupported image format")
+        # Possible duplicates among the phone's own items (the app asks "¿es la misma prenda?").
+        stored = store.all()
+        sims = sorted(((float(stored[i] @ emb), i) for i in set(known) if i in stored and i != item_id), reverse=True)
+        result["similar"] = [{"item_id": i, "similarity": round(s, 4)} for s, i in sims[:3]]
         store.put(item_id, settings.clip_model, emb)
         log.info("processed %s (%s) in %s ms: %s", item_id, result["source_px"], result["timings_ms"]["total"],
                  json.dumps(result["timings_ms"]))

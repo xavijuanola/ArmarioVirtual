@@ -119,3 +119,30 @@ test('a phone that lost its data restores the backup stored on the PC', async ({
   await expect(page.getByText('Restauradas 1 prendas, 0 outfits y 0 días.')).toBeVisible()
   expect(await idb('count')).toBe(1)
 })
+
+test('the same garment photographed twice is recognized and merged', async ({ page }) => {
+  if (!proc) await startProcessor()
+  await page.goto('/#/settings')
+  await page.getByPlaceholder(/ts\.net/).fill(PROCESSOR_URL)
+  await page.locator('input[type=password]').fill(TOKEN)
+  await page.getByRole('button', { name: 'Guardar y comprobar' }).click()
+  await expect(page.getByText(/^Conectado como/)).toBeVisible({ timeout: 30_000 })
+  const jpeg = Buffer.from(await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 900
+    const g = c.getContext('2d')!; g.fillStyle = '#e1e1dc'; g.fillRect(0, 0, 1200, 900); g.fillStyle = '#8b1e2d'; g.fillRect(350, 150, 500, 600)
+    return c.toDataURL('image/jpeg', 0.92).split(',')[1]
+  }), 'base64')
+
+  for (const n of [1, 2]) {
+    await page.goto('/#/add')
+    await page.locator('input[type=file][multiple]').setInputFiles({ name: `p${n}.jpg`, mimeType: 'image/jpeg', buffer: jpeg })
+    await page.getByRole('button', { name: /Revisar 1 prenda/ }).click({ timeout: 60_000 })
+    if (n === 1) await page.getByRole('button', { name: 'Guardar', exact: true }).click()
+  }
+  await expect(page.getByText('¿Ya la tienes?')).toBeVisible()
+  await page.getByRole('button', { name: 'Es la misma: usar esta foto' }).click()
+  await expect.poll(() => page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((res) => { const q = indexedDB.open('armario'); q.onsuccess = () => res(q.result) })
+    return new Promise<number>((r) => { const q = db.transaction('items').objectStore('items').count(); q.onsuccess = () => r(q.result) })
+  })).toBe(1)
+})

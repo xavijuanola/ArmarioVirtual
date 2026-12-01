@@ -92,7 +92,8 @@ async function drain() {
         await db.queue.update(entry.id, { status: 'review', wear: await identifyPhoto(entry.photo, items, styleTexts(getPrefs().styles)) })
       } else {
         const styles = styleTexts(getPrefs().styles)
-        const result = await processPhoto(entry.id, entry.photo, styles)
+        const items = (await db.items.toArray()).map((i) => ({ id: i.id, category: i.category }))
+        const result = await processPhoto(entry.id, entry.photo, styles, items)
         await db.queue.update(entry.id, { status: 'review', result })
       }
       setStatus({ message: 'Conectado' })

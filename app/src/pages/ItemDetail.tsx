@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ItemForm from '../components/ItemForm'
 import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
-import { db, EDITABLE_FIELDS, FROM_PHOTO_NOTE, setLaundry, todayISO, type Item, type ItemAttributes } from '../db'
+import { db, EDITABLE_FIELDS, FROM_PHOTO_NOTE, mergeItems, setLaundry, todayISO, type Item, type ItemAttributes } from '../db'
 import { inLaundry } from '../engine/availability'
 import { usePrefs } from '../prefs'
 import { resizeImage } from '../images'
@@ -22,6 +22,12 @@ export default function ItemDetail() {
   const photoInput = useRef<HTMLInputElement>(null)
   const { laundryDays } = usePrefs()
   const [rephoto, setRephoto] = useState('')
+  const [merging, setMerging] = useState(false)
+  const [mergeWith, setMergeWith] = useState<Item>()
+  const sameCategory = useLiveQuery(
+    () => (item && merging ? db.items.where('category').equals(item.category).filter((i) => i.id !== item.id).toArray() : []),
+    [item?.id, item?.category, merging],
+  )
 
   useEffect(() => {
     if (item && !attrs) setAttrs(pickAttrs(item))
@@ -56,6 +62,15 @@ export default function ItemDetail() {
       setRephoto(`No se pudo cambiar la foto: ${(e as Error).message}`)
     }
   }
+  const merge = async (keepThis: boolean) => {
+    if (!mergeWith) return
+    const [survivor, other] = keepThis ? [item.id, mergeWith.id] : [mergeWith.id, item.id]
+    await mergeItems(survivor, other)
+    setMerging(false)
+    setMergeWith(undefined)
+    setAttrs(undefined)
+    navigate(`/item/${survivor}`, { replace: true })
+  }
   const remove = async () => {
     if (!confirm('¿Eliminar esta prenda? No se puede deshacer.')) return
     await db.items.delete(item.id)
@@ -80,6 +95,32 @@ export default function ItemDetail() {
         {inLaundry(item, todayISO(), laundryDays)
           ? <button className={`${btnSecondary} bg-sky-50`} onClick={() => setLaundry(item.id, false)}>🧺 Ya está limpia</button>
           : <button className={btnSecondary} onClick={() => setLaundry(item.id, true)}>🧺 Para lavar</button>}
+      </div>
+      <div className="space-y-2">
+        <button className="text-sm underline" onClick={() => { setMerging(!merging); setMergeWith(undefined) }}>
+          {merging ? 'Cancelar fusión' : '¿La tienes repetida? Fusionar con otra prenda…'}
+        </button>
+        {merging && (
+          <div className="space-y-3 rounded-2xl bg-white p-3 text-sm">
+            <p className="text-stone-500">Elige la otra prenda. Se juntan su historial y sus outfits, y te quedas con una sola foto.</p>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              {sameCategory?.map((o) => (
+                <button key={o.id} onClick={() => setMergeWith(o)}
+                  className={`w-20 shrink-0 overflow-hidden rounded-xl bg-stone-50 ${mergeWith?.id === o.id ? 'ring-2 ring-emerald-600' : ''}`}
+                  title={o.subcategory}>
+                  <BlobImage blob={o.images.thumbnail} className="aspect-square w-full object-contain" />
+                </button>
+              ))}
+              {sameCategory?.length === 0 && <span className="text-stone-500">No hay otras prendas de esta categoría.</span>}
+            </div>
+            {mergeWith && (
+              <div className="grid grid-cols-2 gap-2">
+                <button className={btnSecondary} onClick={() => merge(true)}>Fusionar y quedarme esta foto</button>
+                <button className={btnSecondary} onClick={() => merge(false)}>Fusionar y quedarme la otra foto</button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
       <ItemForm value={attrs} onChange={setAttrs} />
       <div className="sticky bottom-20 grid grid-cols-2 gap-3 pt-2">

@@ -37,6 +37,22 @@ def test_process_stores_embedding(tmp_path, fake_models):
     assert c.get("/health").json()["stored_embeddings"] == 1
 
 
+def test_process_reports_similar_items_among_the_phones_own(tmp_path, fake_models):
+    c = client(tmp_path, fake_models)
+    navy = synthetic_photo(size=(800, 600), shapes=(((30, 42, 70), (0.3, 0.2, 0.7, 0.8)),))
+    red = synthetic_photo(size=(800, 600), shapes=(((200, 40, 40), (0.3, 0.2, 0.7, 0.8)),))
+    a, b, other = ID, "0b6f1c1e-2f7e-4d9c-9a51-3f5f0c7e9a11", "0b6f1c1e-2f7e-4d9c-9a51-3f5f0c7e9a12"
+    assert post(c, a, navy).json()["similar"] == []
+    post(c, other, red)
+    items = '[{"id": "%s", "category": "top"}, {"id": "%s", "category": "top"}]' % (a, other)
+    r = c.post("/process", data={"item_id": b, "items": items}, files={"photo": ("p.jpg", navy, "image/jpeg")}).json()
+    assert r["similar"][0]["item_id"] == a and r["similar"][0]["similarity"] > 0.99
+    assert r["similar"][1]["similarity"] < 0.5
+    # ids the phone did not send are never compared
+    r = c.post("/process", data={"item_id": b, "items": "[]"}, files={"photo": ("p.jpg", navy, "image/jpeg")}).json()
+    assert r["similar"] == []
+
+
 def test_token(tmp_path, fake_models):
     c = client(tmp_path, fake_models, token="s3cret")
     assert post(c).status_code == 401
