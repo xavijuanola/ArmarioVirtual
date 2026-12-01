@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { BlobImage, Field, btnPrimary, btnSecondary } from '../components/ui'
+import { BlobImage, Field, btnPrimary, btnSecondary, PageTitle } from '../components/ui'
 import { db, itemFromPhoto, logWear, todayISO, type Item } from '../db'
 import { preselected } from '../processor'
 import { CATEGORIES, subcategoryLabel, type Category } from '../taxonomy'
@@ -68,7 +68,7 @@ export default function WearReview() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">¿Qué llevas?</h1>
+      <PageTitle>¿Qué llevas?</PageTitle>
       <BlobImage blob={entry.wear.photo} className="max-h-96 w-full rounded-2xl bg-stone-100 object-contain" />
       <p className="text-sm text-stone-500">
         Marca las prendas que llevas. Las que el PC ve claras ya vienen marcadas.
@@ -119,7 +119,7 @@ export default function WearReview() {
         <input type="date" className="rounded-xl border border-stone-300 p-2.5 text-sm" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value || todayISO())} />
       </Field>
 
-      <div className="sticky bottom-20 grid grid-cols-2 gap-3 pt-2">
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 -mx-5 grid grid-cols-2 gap-3 bg-stone-100/90 px-5 py-3 backdrop-blur-md">
         <button className={btnSecondary} disabled={saving} onClick={async () => { if (confirm('¿Descartar esta foto?')) { await db.queue.delete(entry.id); navigate('/history') } }}>Descartar</button>
         <button className={btnPrimary} disabled={saving || picked.length === 0} onClick={save}>Guardar el día ({picked.length})</button>
       </div>

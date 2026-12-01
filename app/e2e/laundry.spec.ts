@@ -58,12 +58,12 @@ test('items in the wash are left out; forgotten ones are suggested', async ({ pa
 
   // Put the shirt in the wash.
   await page.goto('/#/wardrobe')
-  await expect(page.getByText('💤 Olvidadas (1)')).toBeVisible()
+  await expect(page.getByText('Olvidadas (1)')).toBeVisible()
   await page.locator('a[href="#/item/00000000-0000-4000-8000-0000000000a1"]').click()
-  await page.getByRole('button', { name: '🧺 Para lavar' }).click()
-  await expect(page.getByRole('button', { name: '🧺 Ya está limpia' })).toBeVisible()
+  await page.getByRole('button', { name: 'Para lavar', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Ya está limpia' })).toBeVisible()
   await page.goto('/#/wardrobe')
-  await page.getByText('🧺 Para lavar (1)').click()
+  await page.getByText('Para lavar (1)').click()
   await expect(page.locator('main a[href^="#/item/"]')).toHaveCount(1)
 
   // A fresh deck never proposes it (every disliked card is stored with its items).
@@ -81,9 +81,9 @@ test('items in the wash are left out; forgotten ones are suggested', async ({ pa
 
   // Washing machine done: back in the wardrobe.
   await page.goto('/#/wardrobe')
-  await page.getByText('🧺 Para lavar (1)').click()
+  await page.getByText('Para lavar (1)').click()
   await page.getByRole('button', { name: 'Lavadora hecha' }).click()
-  await expect(page.getByText('🧺 Para lavar (0)')).toBeVisible()
+  await expect(page.getByText('Para lavar (0)')).toBeVisible()
   await expect(page.getByText('5 de 5 prendas')).toBeVisible()
   expect(errors).toEqual([])
 })

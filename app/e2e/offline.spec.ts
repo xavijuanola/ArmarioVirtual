@@ -67,7 +67,7 @@ test('everything but processing and /explain works offline', async ({ page, cont
   // Now offline, PC unreachable. Reload: the shell must come from the service worker.
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Para ti' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Me lo pongo hoy' })).toBeVisible()
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   expect(await page.evaluate(() => fetch('/favicon-probe').then(() => 'online', () => 'offline'))).toBe('offline')
 
@@ -81,9 +81,13 @@ test('everything but processing and /explain works offline', async ({ page, cont
   // Wardrobe: grid, style filter, item edit.
   await page.goto('/#/wardrobe')
   await expect(page.getByText('7 de 7 prendas')).toBeVisible()
+  await page.getByRole('button', { name: 'Filtros' }).click()
   await page.locator('select[aria-label=Estilo]').selectOption('deportivo')
+  await page.getByRole('button', { name: 'Listo' }).click()
   await expect(page.getByText(/de 7 prendas/)).not.toHaveText('7 de 7 prendas')
+  await page.getByRole('button', { name: 'Filtros (1)' }).click()
   await page.locator('select[aria-label=Estilo]').selectOption('')
+  await page.getByRole('button', { name: 'Listo' }).click()
   await page.locator('a[href^="#/item/"]').first().click()
   await page.getByPlaceholder('Marca, talla, cómo queda…').fill('Mi favorita')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
@@ -121,7 +125,7 @@ test('everything but processing and /explain works offline', async ({ page, cont
   await expect(page.getByText('En cola')).toBeVisible()
   await expect(page.getByText(/PC no disponible/)).toBeVisible()
   await page.goto('/#/history')
-  await page.locator('input[type=file]').setInputFiles(pngFile('mirror.png'))
+  await page.locator('main input[type=file]').setInputFiles(pngFile('mirror.png'))
   await expect(page.getByText('Esperando al PC para reconocer las prendas')).toBeVisible()
 
   expect(errors).toEqual([])

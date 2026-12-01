@@ -1,15 +1,17 @@
 import { NavLink, Route, Routes } from 'react-router-dom'
+import { PageTitle, SettingsLink } from '../components/ui'
 import Builder from './Builder'
 import Match from './Match'
 import SavedOutfits from './SavedOutfits'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
-  `flex-1 rounded-lg py-2 text-center text-sm font-medium ${isActive ? 'bg-white shadow-sm' : 'text-stone-500'}`
+  `-mb-px border-b-2 pt-1 pb-2.5 text-sm ${isActive ? 'border-stone-900 text-stone-900' : 'border-transparent text-stone-500'}`
 
 export default function Outfits() {
   return (
     <div className="space-y-4">
-      <div className="flex gap-1 rounded-xl bg-stone-200 p-1">
+      <PageTitle aside={<SettingsLink />}>Outfits</PageTitle>
+      <div className="flex gap-6 border-b border-stone-200">
         <NavLink to="/outfits" end className={tab}>Guardados</NavLink>
         <NavLink to="/outfits/new" className={tab}>Crear</NavLink>
         <NavLink to="/outfits/match" className={tab}>¿Combina?</NavLink>

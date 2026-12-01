@@ -9,7 +9,7 @@ import { scoreOutfit } from '../engine/score'
 import { styleByName } from '../engine/styles'
 import { usePrefs } from '../prefs'
 
-/** Saved outfits (liked in "Para ti" or built by hand) and favorites. */
+/** Saved outfits (liked in "Hoy" or built by hand) and favorites. */
 export default function SavedOutfits() {
   const { styles } = usePrefs()
   const outfits = useLiveQuery(() => db.outfits.orderBy('created_at').reverse().toArray(), [])
@@ -32,7 +32,7 @@ export default function SavedOutfits() {
       </div>
       {list.length === 0 ? (
         <p className="text-sm text-stone-500">
-          {onlyFavorites ? 'Aún no tienes favoritos.' : <>Aún no tienes outfits. Dale ♥ a los que te gusten en <Link className="underline" to="/">Para ti</Link>.</>}
+          {onlyFavorites ? 'Aún no tienes favoritos.' : <>Aún no tienes outfits. Dale ♥ a los que te gusten en <Link className="underline" to="/">Hoy</Link>.</>}
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-3">

@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ItemForm, { emptyAttributes } from '../components/ItemForm'
-import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
+import { BlobImage, btnPrimary, btnSecondary, PageTitle } from '../components/ui'
 import { db, EDITABLE_FIELDS, mergeItems, type ItemAttributes, type QueueEntry } from '../db'
 import { resizeImage } from '../images'
 import { editedFields, likelyDuplicates } from '../processor'
@@ -37,7 +37,7 @@ export default function Review() {
   if (entry === null) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Revisar</h1>
+        <PageTitle>Revisar</PageTitle>
         <p className="text-stone-500">No hay prendas pendientes de revisar.</p>
         <button className={btnSecondary} onClick={() => navigate('/add')}>Volver</button>
       </div>
@@ -91,7 +91,7 @@ export default function Review() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">{r ? 'Revisar prenda' : 'Etiquetar a mano'}</h1>
+      <PageTitle>{r ? 'Revisar prenda' : 'Etiquetar a mano'}</PageTitle>
       <BlobImage blob={r?.images.cutout ?? entry.photo} className="max-h-72 w-full rounded-2xl bg-white object-contain" />
       {r && (
         <div className={`rounded-xl p-3 text-sm ${low ? 'bg-amber-50 text-amber-900' : 'bg-stone-100 text-stone-700'}`}>
@@ -117,7 +117,7 @@ export default function Review() {
         </div>
       ))}
       <ItemForm value={attrs} onChange={setAttrs} />
-      <div className="sticky bottom-20 grid grid-cols-2 gap-3 pt-2">
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 -mx-5 grid grid-cols-2 gap-3 bg-stone-100/90 px-5 py-3 backdrop-blur-md">
         <button className={btnSecondary} onClick={discard} disabled={saving}>Descartar</button>
         <button className={btnPrimary} onClick={() => save(entry)} disabled={saving || attrs.colors.length === 0}>
           {saving ? 'Guardando…' : 'Guardar'}

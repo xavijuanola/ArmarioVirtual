@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 /**
  * Object URL for a Blob. iOS Safari intermittently fails to load object URLs of Blobs read from
@@ -41,8 +42,9 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${
-        active ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700'
+      aria-pressed={active}
+      className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
+        active ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-transparent text-stone-700'
       }`}
     >
       {children}
@@ -53,7 +55,7 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <div className="text-xs font-medium tracking-wide text-stone-500 uppercase">{label}</div>
+      <div className="text-sm text-stone-500">{label}</div>
       {children}
     </div>
   )
@@ -84,6 +86,48 @@ export function Scale({ value, onChange, labels }: { value: number; onChange: (v
   )
 }
 
-export const btn = 'rounded-xl px-4 py-3 text-sm font-medium disabled:opacity-40'
+export const btn = 'rounded-full px-5 py-3 text-sm font-medium transition-transform active:scale-[0.98] disabled:opacity-40'
 export const btnPrimary = `${btn} bg-stone-900 text-white`
 export const btnSecondary = `${btn} border border-stone-300 bg-white`
+
+/** Page title in the display face; `aside` sits on the right (e.g. the settings link). */
+export function PageTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="flex items-end justify-between gap-3 pt-2 pb-1">
+      <h1 className="font-display text-[2.6rem] leading-none font-normal">{children}</h1>
+      {aside}
+    </div>
+  )
+}
+
+/** Small round icon link to Ajustes, shown in the header of the main screens. */
+export function SettingsLink() {
+  return (
+    <a href="#/settings" aria-label="Ajustes" className="grid h-10 w-10 place-items-center rounded-full text-stone-600 hover:bg-stone-200">
+      <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+        <circle cx="16" cy="7" r="2" />
+        <circle cx="10" cy="17" r="2" />
+      </svg>
+    </a>
+  )
+}
+
+/** Bottom sheet over a dimmed page; closes on backdrop tap. */
+export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  if (!open) return null
+  return createPortal(
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
+      <button aria-label="Cerrar" className="absolute inset-0 bg-stone-900/30" onClick={onClose} />
+      <div className="animate-sheet absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-xl overflow-y-auto rounded-t-3xl bg-white px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-stone-300" />
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="font-display text-2xl">{title}</h2>
+          <button className="text-sm text-stone-500 underline" onClick={onClose}>Listo</button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  )
+}

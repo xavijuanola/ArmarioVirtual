@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import OutfitCanvas from '../components/OutfitCanvas'
 import SwipeCard, { type SwipeDir, type SwipeHandle } from '../components/SwipeCard'
-import { BlobImage, Chip, btnPrimary } from '../components/ui'
+import { BlobImage, Chip, Sheet, SettingsLink, btnPrimary } from '../components/ui'
+import Welcome from '../components/Welcome'
 import { db, logWear, newId, todayISO, type Item } from '../db'
 import { forgotten, idleDays, inLaundry } from '../engine/availability'
 import { generate, signature, type GenerateOptions, type GeneratedOutfit } from '../engine/generate'
@@ -15,6 +16,11 @@ import { useProcessorStatus } from '../queue'
 import { PALETTE, PALETTE_BY_NAME, PATTERNS, subcategoryLabel } from '../taxonomy'
 
 const BATCH = 5
+// The look fills the screen but leaves the buttons visible above the tab bar.
+const CANVAS_H = 'aspect-auto h-[clamp(17rem,calc(100dvh-27.5rem),34rem)]'
+
+const verdict = (score: number) =>
+  score >= 85 ? 'Combina muy bien' : score >= 70 ? 'Combina bien' : score >= 55 ? 'Puede funcionar' : 'Arriesgado'
 
 // llm: explanation came from the PC's LLM; forgottenId: built around an item not worn for a long time
 type Card = GeneratedOutfit & { llm?: boolean; forgottenId?: string }
@@ -33,7 +39,8 @@ export default function ForYou() {
   const locked = useMemo(() => params.getAll('lock'), [params])
   const [temperature, setTemperature] = useState<number | null>(null)
   const [occasion, setOccasion] = useState('')
-  const [panel, setPanel] = useState<'' | 'colors' | 'items' | 'more'>('')
+  const [panel, setPanel] = useState<'' | 'more'>('')
+  const [expanded, setExpanded] = useState(false)
 
   const [deck, setDeck] = useState<Card[]>([])
   const [notes, setNotes] = useState<string[]>([])
@@ -168,130 +175,142 @@ export default function ForYou() {
   }
   const feedbackCount = rated.filter((o) => o.rating !== 0).length
 
-  return (
-    <div className="space-y-3">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-2xl font-semibold">Para ti</h1>
-        <span className="text-xs text-stone-500">
-          {model ? `Aprendiendo de ${model.n} valoraciones` : `${feedbackCount}/20 valoraciones para aprender tus gustos`}
-        </span>
-      </div>
+  const now = new Date()
+  const weekday = now.toLocaleDateString('es-ES', { weekday: 'long' })
+  const hour = now.getHours()
+  const hello = hour < 6 ? 'Buenas noches' : hour < 14 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches'
+  const who = pc.health?.user && pc.health.user !== 'default' ? `, ${pc.health.user[0].toUpperCase()}${pc.health.user.slice(1)}` : ''
+  const adjusted = colors.length + locked.length + (temperature !== null ? 1 : 0) + (occasion ? 1 : 0)
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+  if (items.length === 0) return <Welcome />
+
+  return (
+    <div className="space-y-4">
+      <header className="flex items-start justify-between pt-2">
+        <div>
+          <div className="text-sm text-stone-500">{hello}{who}.</div>
+          <h1 className="font-display text-[3.1rem] leading-[0.95] font-normal capitalize">
+            {weekday} {now.getDate()}
+          </h1>
+        </div>
+        <SettingsLink />
+      </header>
+
+      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+        <button
+          onClick={() => setPanel('more')}
+          aria-label="Ajustar propuestas"
+          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${adjusted ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-stone-300 text-stone-600'}`}
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+          {adjusted ? adjusted : ''}
+        </button>
         <Chip active={!styleName} onClick={() => setStyleName('')}>Cualquier estilo</Chip>
         {styles.map((s) => <Chip key={s.name} active={styleName === s.name} onClick={() => setStyleName(s.name)}>{s.label}</Chip>)}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Chip active={panel === 'colors' || colors.length > 0} onClick={() => setPanel(panel === 'colors' ? '' : 'colors')}>
-          Colores{colors.length ? ` (${colors.length})` : ''}
-        </Chip>
-        <Chip active={panel === 'items' || locked.length > 0} onClick={() => setPanel(panel === 'items' ? '' : 'items')}>
-          Con prenda{locked.length ? ` (${locked.length})` : ''}
-        </Chip>
-        <Chip active={panel === 'more' || temperature !== null || !!occasion} onClick={() => setPanel(panel === 'more' ? '' : 'more')}>
-          {temperature !== null ? `${temperature} °C` : 'Temperatura'}{occasion ? ` · ${occasion}` : ''}
-        </Chip>
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {temperature !== null && <span className="text-sm text-stone-500">{temperature} °C</span>}
+        {occasion && <span className="text-sm text-stone-500">{occasion}</span>}
+        {locked.map((id) => byId.get(id)).filter(Boolean).map((i) => (
+          <button key={i!.id} onClick={() => toggleLock(i!.id)} aria-label="Quitar prenda fijada"
+            className="flex items-center gap-1 rounded-full border border-stone-300 bg-white py-0.5 pr-2.5 pl-0.5 text-xs text-stone-600">
+            <BlobImage blob={i!.images.thumbnail} className="h-7 w-7 rounded-full object-contain" /> ✕
+          </button>
+        ))}
       </div>
 
-      {panel === 'colors' && (
-        <div className="space-y-2 rounded-2xl bg-white p-3">
-          <div className="text-xs text-stone-500">Outfits que lleven alguno de estos colores</div>
-          <div className="grid grid-cols-10 gap-1.5">
-            {PALETTE.map((p) => (
-              <button
-                key={p.name}
-                aria-label={p.label}
-                title={p.label}
-                onClick={() => setColors((c) => (c.includes(p.name) ? c.filter((x) => x !== p.name) : [...c, p.name]))}
-                className={`aspect-square rounded-full border ${colors.includes(p.name) ? 'ring-2 ring-stone-900 ring-offset-1' : 'border-stone-300'}`}
-                style={{ background: p.hex }}
-              />
-            ))}
-          </div>
-          {colors.length > 0 && <button className="text-xs underline" onClick={() => setColors([])}>Quitar colores</button>}
-        </div>
-      )}
-      {panel === 'items' && (
-        <div className="space-y-2 rounded-2xl bg-white p-3">
-          <div className="text-xs text-stone-500">Todos los outfits incluirán las prendas marcadas</div>
-          <div className="grid max-h-64 grid-cols-5 gap-1.5 overflow-y-auto">
-            {items.map((i) => (
-              <button key={i.id} onClick={() => toggleLock(i.id)} className={`rounded-lg bg-stone-50 ${locked.includes(i.id) ? 'ring-2 ring-stone-900' : ''}`}>
-                <BlobImage blob={i.images.thumbnail} className="aspect-square w-full object-contain" />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {panel === 'more' && (
-        <div className="space-y-3 rounded-2xl bg-white p-3 text-sm">
-          <div className="flex items-center gap-2">
-            <span className="w-24 text-stone-500">Temperatura</span>
+      <Sheet open={panel !== ''} onClose={() => setPanel('')} title="Ajustar propuestas">
+        <div className="space-y-6 text-sm">
+          <section className="space-y-2">
+            <div className="flex items-baseline justify-between">
+              <h3 className="font-medium">Colores</h3>
+              {colors.length > 0 && <button className="text-xs text-stone-500 underline" onClick={() => setColors([])}>Quitar</button>}
+            </div>
+            <p className="text-stone-500">Solo outfits que lleven alguno de estos colores.</p>
+            <div className="grid grid-cols-10 gap-1.5">
+              {PALETTE.map((p) => (
+                <button
+                  key={p.name}
+                  aria-label={p.label}
+                  aria-pressed={colors.includes(p.name)}
+                  title={p.label}
+                  onClick={() => setColors((c) => (c.includes(p.name) ? c.filter((x) => x !== p.name) : [...c, p.name]))}
+                  className={`aspect-square rounded-full border ${colors.includes(p.name) ? 'ring-2 ring-stone-900 ring-offset-2 ring-offset-white' : 'border-stone-300'}`}
+                  style={{ background: p.hex }}
+                />
+              ))}
+            </div>
+          </section>
+          <section className="space-y-2">
+            <h3 className="font-medium">Con esta prenda</h3>
+            <p className="text-stone-500">Todos los outfits incluirán las prendas marcadas.</p>
+            <div className="grid max-h-56 grid-cols-5 gap-1.5 overflow-y-auto">
+              {items.map((i) => (
+                <button key={i.id} onClick={() => toggleLock(i.id)} aria-pressed={locked.includes(i.id)}
+                  className={`rounded-xl bg-stone-50 ${locked.includes(i.id) ? 'ring-2 ring-stone-900' : ''}`}>
+                  <BlobImage blob={i.images.thumbnail} className="aspect-square w-full object-contain" />
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="flex items-center gap-2">
+            <h3 className="w-28 font-medium">Temperatura</h3>
             {temperature === null ? (
               <button className="underline" onClick={() => setTemperature(18)}>Indicar</button>
             ) : (
               <>
-                <button className="h-8 w-8 rounded-lg border" onClick={() => setTemperature((t) => (t ?? 18) - 2)}>−</button>
+                <button className="h-9 w-9 rounded-full border border-stone-300" aria-label="Menos" onClick={() => setTemperature((t) => (t ?? 18) - 2)}>−</button>
                 <span className="w-14 text-center font-medium">{temperature} °C</span>
-                <button className="h-8 w-8 rounded-lg border" onClick={() => setTemperature((t) => (t ?? 18) + 2)}>+</button>
-                <button className="ml-auto text-xs underline" onClick={() => setTemperature(null)}>Quitar</button>
+                <button className="h-9 w-9 rounded-full border border-stone-300" aria-label="Más" onClick={() => setTemperature((t) => (t ?? 18) + 2)}>+</button>
+                <button className="ml-auto text-xs text-stone-500 underline" onClick={() => setTemperature(null)}>Quitar</button>
               </>
             )}
-          </div>
+          </section>
           <label className="flex items-center gap-2">
-            <span className="w-24 text-stone-500">Ocasión</span>
-            <input className="flex-1 rounded-lg border border-stone-300 p-2" value={occasion} onChange={(e) => setOccasion(e.target.value)} placeholder="Ej.: cena, oficina" />
+            <span className="w-28 font-medium">Ocasión</span>
+            <input className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2" value={occasion} onChange={(e) => setOccasion(e.target.value)} placeholder="Cena, oficina…" />
           </label>
         </div>
-      )}
+      </Sheet>
 
-      {locked.length > 0 && (
-        <div className="flex items-center gap-2 text-xs text-stone-600">
-          Con:
-          {locked.map((id) => byId.get(id)).filter(Boolean).map((i) => (
-            <button key={i!.id} onClick={() => toggleLock(i!.id)} className="flex items-center gap-1 rounded-full bg-white py-0.5 pr-2 pl-0.5">
-              <BlobImage blob={i!.images.thumbnail} className="h-6 w-6 rounded-full object-contain" /> ✕
-            </button>
-          ))}
-        </div>
-      )}
-
-      {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-stone-300 p-8 text-center text-sm text-stone-500">
-          Añade prendas para recibir propuestas. <Link to="/add" className="font-medium text-stone-900 underline">Añadir</Link>
-        </div>
-      ) : top ? (
+      {top ? (
         <div className="relative">
           {deck[1] && (
-            <div className="pointer-events-none absolute inset-x-0 top-0 scale-95 opacity-60">
-              <OutfitCanvas items={deck[1].item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)} />
+            <div className="pointer-events-none absolute inset-x-0 top-0 translate-y-2 scale-[0.96] opacity-50">
+              <OutfitCanvas items={deck[1].item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)} className={CANVAS_H} />
             </div>
           )}
           <SwipeCard key={top.signature} ref={card} onSwipe={(dir) => decide(top, dir)}>
-            <div className="space-y-3 rounded-3xl bg-white p-3 shadow-md">
+            <div className="animate-settle rounded-[2rem] bg-white p-2 shadow-[0_24px_48px_-28px_rgb(60_40_20/0.45)]">
               <div className="relative">
-                <OutfitCanvas items={top.item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)} />
-                <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium">
-                  {styleByName(styles, top.style)?.label ?? top.style}
-                </span>
-                <span className="absolute top-2 right-2 rounded-full bg-stone-900 px-2.5 py-1 text-xs font-semibold text-white">{top.result.score}</span>
+                <OutfitCanvas items={top.item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)} className={CANVAS_H} />
+                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between px-4 pb-3">
+                  <span className="font-display text-2xl italic">{styleByName(styles, top.style)?.label ?? top.style}</span>
+                  <span className="text-xs text-stone-500" title={`Puntuación ${top.result.score}/100`}>{verdict(top.result.score)}</span>
+                </div>
               </div>
               {top.forgottenId && byId.get(top.forgottenId) && (
-                <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  💤 Hace {idleDays(byId.get(top.forgottenId)!, todayISO())} días que no te pones {subcategoryLabel(byId.get(top.forgottenId)!.category, byId.get(top.forgottenId)!.subcategory).toLowerCase()}. ¿Y si hoy sí?
+                <p className="mx-2 mt-2 rounded-2xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Hace {idleDays(byId.get(top.forgottenId)!, todayISO())} días que no te pones {subcategoryLabel(byId.get(top.forgottenId)!.category, byId.get(top.forgottenId)!.subcategory).toLowerCase()}. ¿Y si hoy sí?
                 </p>
               )}
-              <p className="px-1 text-sm text-stone-700">
-                {top.explanation}
-                {top.llm && <span className="ml-1 text-xs text-stone-400">✨</span>}
-              </p>
+              <button className="block w-full px-3 pt-2 pb-9 text-left text-sm leading-relaxed text-stone-600" onClick={() => setExpanded((e) => !e)}>
+                <span className={expanded ? '' : 'line-clamp-2'}>{top.explanation}</span>
+              </button>
             </div>
           </SwipeCard>
-          <div className="mt-4 grid grid-cols-3 items-center gap-3">
-            <button aria-label="No me gusta" className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-stone-300 bg-white text-2xl text-red-600 shadow-sm" onClick={() => card.current?.swipe(-1)}>✕</button>
-            <button className={`${btnPrimary} text-xs`} onClick={() => decide(top, 1, true)}>Me lo pongo hoy</button>
-            <button aria-label="Me gusta" className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-stone-300 bg-white text-2xl text-emerald-600 shadow-sm" onClick={() => card.current?.swipe(1)}>♥</button>
+          <div className="relative z-10 -mt-7 flex items-center justify-center gap-5">
+            <button aria-label="No me gusta" className="grid h-14 w-14 place-items-center rounded-full border border-stone-300 bg-white text-stone-600 transition-transform active:scale-90" onClick={() => card.current?.swipe(-1)}>
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+            <button className={`${btnPrimary} px-6 py-4`} onClick={() => decide(top, 1, true)}>Me lo pongo hoy</button>
+            <button aria-label="Me gusta" className="grid h-14 w-14 place-items-center rounded-full border border-emerald-600 bg-white text-emerald-600 transition-transform active:scale-90" onClick={() => card.current?.swipe(1)}>
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>
+            </button>
           </div>
+          <p className="mt-3 text-center text-xs text-stone-400">
+            {model ? `Aprendiendo de ${model.n} valoraciones` : `Valora ${Math.max(0, 20 - feedbackCount)} más y aprenderé tus gustos`}
+          </p>
         </div>
       ) : (
         <div className="space-y-2 rounded-2xl bg-white p-6 text-center text-sm text-stone-600">

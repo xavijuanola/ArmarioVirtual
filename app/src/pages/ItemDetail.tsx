@@ -6,6 +6,7 @@ import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
 import { db, EDITABLE_FIELDS, FROM_PHOTO_NOTE, mergeItems, setLaundry, todayISO, type Item, type ItemAttributes } from '../db'
 import { inLaundry } from '../engine/availability'
 import { usePrefs } from '../prefs'
+import { subcategoryLabel } from '../taxonomy'
 import { resizeImage } from '../images'
 import { getPrefs, styleTexts } from '../prefs'
 import { processPhoto } from '../processor'
@@ -80,21 +81,22 @@ export default function ItemDetail() {
   return (
     <div className="space-y-4">
       <button className="text-sm text-stone-500" onClick={() => navigate(-1)}>← Volver</button>
-      <BlobImage blob={item.images.cutout} className="max-h-96 w-full rounded-2xl bg-white object-contain" />
+      <BlobImage blob={item.images.cutout} className="max-h-96 w-full rounded-[1.75rem] bg-white object-contain p-4" />
       <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => { replacePhoto(e.target.files?.[0]); e.target.value = '' }} />
       <div className="flex items-center gap-3 text-sm">
         <button className="underline disabled:opacity-50" disabled={rephoto === 'Procesando en el PC…'} onClick={() => photoInput.current?.click()}>Cambiar foto</button>
         {rephoto && <span className="text-stone-500">{rephoto}</span>}
       </div>
-      <div className="text-xs text-stone-500">
+      <h1 className="font-display text-[2.4rem] leading-none">{subcategoryLabel(item.category, item.subcategory)}</h1>
+      <div className="text-sm text-stone-500">
         Puesta {item.times_worn} {item.times_worn === 1 ? 'vez' : 'veces'}
         {item.last_worn && ` · última: ${item.last_worn}`} · añadida {item.created_at.slice(0, 10)}
       </div>
       <div className="grid grid-cols-2 gap-3">
         <button className={btnPrimary} onClick={() => navigate(`/?lock=${item.id}`)}>Outfits con esta prenda</button>
         {inLaundry(item, todayISO(), laundryDays)
-          ? <button className={`${btnSecondary} bg-sky-50`} onClick={() => setLaundry(item.id, false)}>🧺 Ya está limpia</button>
-          : <button className={btnSecondary} onClick={() => setLaundry(item.id, true)}>🧺 Para lavar</button>}
+          ? <button className={`${btnSecondary} bg-sky-50`} onClick={() => setLaundry(item.id, false)}>Ya está limpia</button>
+          : <button className={btnSecondary} onClick={() => setLaundry(item.id, true)}>Para lavar</button>}
       </div>
       <div className="space-y-2">
         <button className="text-sm underline" onClick={() => { setMerging(!merging); setMergeWith(undefined) }}>
@@ -123,7 +125,7 @@ export default function ItemDetail() {
         )}
       </div>
       <ItemForm value={attrs} onChange={setAttrs} />
-      <div className="sticky bottom-20 grid grid-cols-2 gap-3 pt-2">
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 -mx-5 grid grid-cols-2 gap-3 bg-stone-100/90 px-5 py-3 backdrop-blur-md">
         <button className={`${btnSecondary} text-red-700`} onClick={remove}>Eliminar</button>
         <button className={btnPrimary} onClick={save} disabled={changed.length === 0}>Guardar cambios</button>
       </div>

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
+import { BlobImage, btnPrimary, btnSecondary, PageTitle } from '../components/ui'
 import { db, type QueueEntry } from '../db'
 import { enqueue, retry, runQueue, useProcessorStatus } from '../queue'
 
@@ -36,7 +36,7 @@ export default function AddItems() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Añadir prendas</h1>
+      <PageTitle>Añadir prendas</PageTitle>
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
       <input ref={gallery} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
 

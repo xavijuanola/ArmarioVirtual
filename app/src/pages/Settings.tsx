@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
-import { btnPrimary, btnSecondary } from '../components/ui'
+import { btnPrimary, btnSecondary, PageTitle } from '../components/ui'
 import { exportZip, importZip, restoreFromPc } from '../backup'
 import { db } from '../db'
 import { getConfig, listBackups, parseConnectionCode, setConfig, type PcBackup } from '../processor'
@@ -78,9 +78,10 @@ export default function Settings() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Ajustes</h1>
+      <button className="text-sm text-stone-500" onClick={() => history.back()}>← Volver</button>
+      <PageTitle>Ajustes</PageTitle>
 
-      <section className="space-y-2 rounded-2xl bg-white p-4">
+      <section className="space-y-2 rounded-3xl bg-white p-5">
         <h2 className="font-medium">Almacenamiento</h2>
         <div className="text-sm text-stone-600">
           Persistente:{' '}
@@ -99,7 +100,7 @@ export default function Settings() {
         )}
       </section>
 
-      <section className="space-y-3 rounded-2xl bg-white p-4">
+      <section className="space-y-3 rounded-3xl bg-white p-5">
         <h2 className="font-medium">PC (procesador)</h2>
         <div className="flex gap-2">
           <input
@@ -157,12 +158,12 @@ export default function Settings() {
         )}
       </section>
 
-      <section className="space-y-3 rounded-2xl bg-white p-4">
+      <section className="space-y-3 rounded-3xl bg-white p-5">
         <h2 className="font-medium">Estilos</h2>
         <StyleEditor />
       </section>
 
-      <section className="space-y-2 rounded-2xl bg-white p-4">
+      <section className="space-y-2 rounded-3xl bg-white p-5">
         <h2 className="font-medium">Propuestas</h2>
         <label className="flex items-center gap-2 text-sm">
           <span className="flex-1 text-stone-600">No repetir prendas puestas en los últimos</span>
@@ -184,7 +185,7 @@ export default function Settings() {
         </label>
       </section>
 
-      <section className="space-y-3 rounded-2xl bg-white p-4">
+      <section className="space-y-3 rounded-3xl bg-white p-5">
         <h2 className="font-medium">Copia de seguridad</h2>
         <p className="text-xs text-stone-500">
           Con el PC conectado se guarda una copia automática en el PC cada 6 h (se conservan 10).

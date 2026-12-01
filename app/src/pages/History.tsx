@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import OutfitCanvas from '../components/OutfitCanvas'
-import { BlobImage, btnPrimary } from '../components/ui'
+import { BlobImage, btnPrimary, PageTitle, SettingsLink } from '../components/ui'
 import { db, todayISO, unlogWear, type Item } from '../db'
 import { enqueueWear, retry, useProcessorStatus } from '../queue'
 
@@ -26,9 +26,9 @@ export default function History() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Historial</h1>
+      <PageTitle aside={<SettingsLink />}>Historial</PageTitle>
       <input ref={camera} type="file" accept="image/*" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = '' }} />
-      <button className={`${btnPrimary} w-full`} disabled={adding} onClick={() => camera.current?.click()}>📷 Foto de hoy (espejo, cuerpo entero)</button>
+      <button className={`${btnPrimary} w-full`} disabled={adding} onClick={() => camera.current?.click()}>Foto del espejo de hoy</button>
 
       {photos.map((e) => (
         <div key={e.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 text-sm">
