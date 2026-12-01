@@ -232,7 +232,7 @@ export interface IdentifyResponse {
   photo_webp: string
 }
 
-const MAX_REGIONS = 6
+const MAX_REGIONS = 7 // outer, upper, lower, shoes, hat, scarf, bag
 
 /** Mirror photo -> candidate wardrobe items per body region (only items the phone sent can be returned). */
 /** Regions that match nothing well come back as new-item proposals, using ids generated here. */

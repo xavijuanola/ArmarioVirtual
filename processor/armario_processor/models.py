@@ -24,6 +24,7 @@ class Models:
         self.rembg_model: str | None = None
         self._clip = None  # (model, preprocess, tokenizer)
         self._seg = None  # (model, image processor)
+        self._garments = None  # (model, image processor)
         self._text_cache: dict[str, np.ndarray] = {}
         self._device = None
 
@@ -81,23 +82,31 @@ class Models:
             log.info("loaded %s in %.1fs on %s", self.settings.clip_model, time.perf_counter() - t, self.device)
         return self._clip
 
+    def _load_segformer(self, name: str):
+        import torch
+        from transformers import AutoModelForSemanticSegmentation, SegformerImageProcessor
+
+        t = time.perf_counter()
+        processor = SegformerImageProcessor.from_pretrained(name)
+        model = AutoModelForSemanticSegmentation.from_pretrained(name, use_safetensors=True).to(self.device).eval()
+        torch.set_grad_enabled(False)
+        log.info("loaded %s in %.1fs on %s", name, time.perf_counter() - t, self.device)
+        return model, processor
+
     def _seg_model(self):
         if self._seg is None:
-            import torch
-            from transformers import AutoModelForSemanticSegmentation, SegformerImageProcessor
-
-            t = time.perf_counter()
-            processor = SegformerImageProcessor.from_pretrained(self.settings.seg_model)
-            model = AutoModelForSemanticSegmentation.from_pretrained(self.settings.seg_model, use_safetensors=True)
-            model = model.to(self.device).eval()
-            self._seg = (model, processor)
-            torch.set_grad_enabled(False)
-            log.info("loaded %s in %.1fs on %s", self.settings.seg_model, time.perf_counter() - t, self.device)
+            self._seg = self._load_segformer(self.settings.seg_model)
         return self._seg
+
+    def _garments_model(self):
+        if self._garments is None:
+            self._garments = self._load_segformer(self.settings.garment_seg_model)
+        return self._garments
 
     @property
     def loaded(self) -> dict[str, bool]:
-        return {"rembg": self._rembg is not None, "clip": self._clip is not None, "seg": self._seg is not None}
+        return {"rembg": self._rembg is not None, "clip": self._clip is not None, "seg": self._seg is not None,
+                "garments": self._garments is not None}
 
     # -- inference -----------------------------------------------------------------------
     def remove_background(self, img: Image.Image) -> Image.Image:
@@ -109,11 +118,18 @@ class Models:
 
     def segment(self, img: Image.Image) -> np.ndarray:
         """Per-pixel clothes labels (ATR: 4 upper, 5 skirt, 6 pants, 9/10 shoes, ...) at the image size."""
+        return self._segment(img, self._seg_model)
+
+    def segment_garments(self, img: Image.Image) -> np.ndarray:
+        """Per-pixel garment types (Fashionpedia: 1 shirt, 2 t-shirt/sweatshirt, 3 sweater, 5 jacket, 10 coat, ...)."""
+        return self._segment(img, self._garments_model)
+
+    def _segment(self, img: Image.Image, load) -> np.ndarray:
         import torch
 
         with self.lock:
             self.last_used = time.monotonic()
-            model, processor = self._seg_model()
+            model, processor = load()
             inputs = processor(images=img.convert("RGB"), return_tensors="pt").to(self.device)
             with torch.inference_mode():
                 logits = model(**inputs).logits
@@ -160,6 +176,7 @@ class Models:
             self._rembg = None
             self._clip = None
             self._seg = None
+            self._garments = None
             self._text_cache.clear()
             gc.collect()
             if self._device == "cuda":

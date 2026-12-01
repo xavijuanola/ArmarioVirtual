@@ -45,6 +45,16 @@ class FakeModels:
             out[np.abs(a - np.array(color)).sum(-1) < 40] = label
         return out
 
+    # Color -> Fashionpedia label, for splitting a jacket from the top under it (5 jacket, 2 t-shirt).
+    garment_colors: dict[tuple, int] = {}
+
+    def segment_garments(self, img: Image.Image) -> np.ndarray:
+        a = np.asarray(img.convert("RGB")).astype(int)
+        out = np.zeros(a.shape[:2], np.uint8)
+        for color, label in self.garment_colors.items():
+            out[np.abs(a - np.array(color)).sum(-1) < 40] = label
+        return out
+
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         return np.stack([_vec(t) for t in texts])
 

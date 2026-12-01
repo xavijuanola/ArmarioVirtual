@@ -33,6 +33,7 @@ Models download into `processor/data/models/` on first use (nothing goes to `~/.
 | BiRefNet (`birefnet-general`, via rembg) | background removal | ~0.9 GB |
 | `Marqo/marqo-fashionSigLIP` | tagging, style scores, matching | ~0.8 GB |
 | `mattmdjaga/segformer_b2_clothes` | finding clothes in mirror photos | ~0.1 GB |
+| `sayeed99/segformer-b3-fashion` | telling an open jacket from the top under it in mirror photos | ~0.2 GB |
 | `qwen3:8b` (Ollama) | Spanish outfit explanations (optional) | ~5.2 GB |
 
 ```sh

@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     clip_model: str = "hf-hub:Marqo/marqo-fashionSigLIP"
     # Clothes segmentation for mirror photos (/identify).
     seg_model: str = "mattmdjaga/segformer_b2_clothes"
+    # Garment types (Fashionpedia labels), used inside the upper body to split a jacket from the top under it.
+    garment_seg_model: str = "sayeed99/segformer-b3-fashion"
     # Models are released from VRAM after this many seconds without requests.
     model_idle_seconds: int = 600
     max_upload_mb: int = 30

@@ -122,3 +122,25 @@ def test_balance_light_neutralizes_a_warm_dim_wall():
     assert np.abs(ratio - shirt / shirt.sum()).max() < 0.03  # the shirt gets its hue back
     balanced = Image.fromarray(np.full((100, 100, 3), 240, np.uint8))
     assert balance_light(balanced, background) is balanced  # already fine: untouched
+
+
+def test_open_jacket_over_a_tee_becomes_two_regions(tmp_path, fake_models):
+    c = setup(tmp_path, fake_models)  # wardrobe: navy top, red top, beige chinos, brown shoes
+    JACKET = (60, 60, 60)
+    fake_models.seg_colors |= {JACKET: 4, RED: 4}  # the people model sees one upper-clothes area
+    fake_models.garment_colors = {JACKET: 5, RED: 2}
+    photo = synthetic_photo(size=(900, 1600), bg=(235, 235, 230), shapes=(
+        (JACKET, (0.28, 0.15, 0.72, 0.45)), (RED, (0.42, 0.17, 0.58, 0.45)), (BEIGE, (0.33, 0.45, 0.67, 0.85))))
+    r = c.post("/identify", data={"items": ITEMS, "new_ids": json.dumps(NEW)}, files={"photo": ("m.jpg", photo, "image/jpeg")})
+    regions = {reg["region"]: reg for reg in r.json()["regions"]}
+    assert set(regions) == {"outer", "upper", "lower"}
+    assert regions["upper"]["candidates"][0]["item_id"] == IDS["red-top"]  # the tee matches the red top
+    assert regions["outer"]["candidates"] == []  # no outerwear in this wardrobe
+    assert regions["outer"]["proposal"]["category"] in ("outerwear", "knitwear")
+
+
+def test_a_single_top_is_not_split(tmp_path, fake_models):
+    c = setup(tmp_path, fake_models)
+    fake_models.garment_colors = {NAVY: 1}
+    r = c.post("/identify", data={"items": ITEMS}, files={"photo": ("m.jpg", mirror_photo(), "image/jpeg")})
+    assert {reg["region"] for reg in r.json()["regions"]} == {"upper", "lower", "shoes"}

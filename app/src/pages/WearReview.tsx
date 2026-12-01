@@ -7,7 +7,7 @@ import { preselected } from '../processor'
 import { CATEGORIES, subcategoryLabel, type Category } from '../taxonomy'
 
 const REGION_LABEL: Record<string, string> = {
-  upper: 'Parte de arriba', lower: 'Parte de abajo', shoes: 'Calzado', hat: 'Gorro / gorra', scarf: 'Bufanda', bag: 'Bolso / mochila',
+  outer: 'Chaqueta / abrigo / jersey', upper: 'Parte de arriba', lower: 'Parte de abajo', shoes: 'Calzado', hat: 'Gorro / gorra', scarf: 'Bufanda', bag: 'Bolso / mochila',
 }
 
 /** Confirm which wardrobe items the PC recognized in a mirror photo, then log them as that day's outfit. */

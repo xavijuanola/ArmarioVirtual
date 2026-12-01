@@ -18,6 +18,12 @@ REGIONS: dict[str, dict] = {
     "scarf": {"labels": [17], "categories": ["accessory"], "top_k": 3},
     "bag": {"labels": [16], "categories": ["accessory"], "top_k": 3},
 }
+# A jacket/coat/knit worn open over a top: the upper body is split in two when each part is big enough.
+OUTER_REGION = {"categories": ["outerwear", "knitwear"], "top_k": 5}
+INNER_REGION = {"categories": ["top"], "top_k": 5}
+GARMENT_OUTER = [3, 4, 5, 6, 10, 13]  # Fashionpedia: sweater, cardigan, jacket, vest, coat, cape
+GARMENT_INNER = [1, 2]  # shirt/blouse, top/t-shirt/sweatshirt
+MIN_SPLIT_SHARE = 0.15  # of the upper-body area, for each of the two layers
 MIN_REGION_FRACTION = 0.004  # ignore specks
 WORK_PX = 1024
 PHOTO_PX = 1024  # stored on the phone with the wear log
@@ -66,6 +72,30 @@ def balance_light(img: Image.Image, background: np.ndarray) -> Image.Image:
     return Image.fromarray(np.clip(a * gains, 0, 255).astype(np.uint8))
 
 
+def split_layers(upper: np.ndarray, garments: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """(outer, inner) masks when the upper body shows an open outer layer over a top, else None.
+    Sleeves, collars and pockets go with the outer layer (they cover the top's)."""
+    area = upper.sum()
+    inner = upper & np.isin(garments, GARMENT_INNER)
+    if not area or inner.sum() < MIN_SPLIT_SHARE * area or (upper & np.isin(garments, GARMENT_OUTER)).sum() < MIN_SPLIT_SHARE * area:
+        return None
+    return upper & ~inner, inner
+
+
+def region_masks(img: Image.Image, labels: np.ndarray, models):
+    """(name, spec, mask) for each body region present in the photo."""
+    for name, spec in REGIONS.items():
+        mask = np.isin(labels, spec["labels"])
+        if mask.mean() < MIN_REGION_FRACTION:
+            continue
+        layers = split_layers(mask, models.segment_garments(img)) if name == "upper" and hasattr(models, "segment_garments") else None
+        if layers:
+            yield "outer", OUTER_REGION, layers[0]
+            yield "upper", INNER_REGION, layers[1]
+        else:
+            yield name, spec, mask
+
+
 def identify(photo: bytes, items: list[dict], embeddings: dict[str, np.ndarray], models,
              new_ids: list[str] | None = None, styles: list[dict] | None = None) -> tuple[dict, dict[str, np.ndarray]]:
     """items: [{id, category}] the phone has; only those with a stored embedding can be matched.
@@ -96,10 +126,7 @@ def identify(photo: bytes, items: list[dict], embeddings: dict[str, np.ndarray],
 
     new_embeddings: dict[str, np.ndarray] = {}
     regions = []
-    for name, spec in REGIONS.items():
-        mask = np.isin(labels, spec["labels"])
-        if mask.mean() < MIN_REGION_FRACTION:
-            continue
+    for name, spec, mask in region_masks(img, labels, models):
         cutout = region_cutout(full, mask)
         crop = on_white(cutout)
         emb = models.embed_image(crop)
