@@ -35,6 +35,8 @@ export const ENGINE = {
   maxBoldPatterns: 1,
 
   recency: { days: 7 },
+  laundry: { days: 4 }, // an item marked "para lavar" comes back by itself after this many days
+  forgotten: { days: 45 }, // not worn (or, if never worn, not added) for this long
   generator: { beamWidth: 80, mixedBeamWidth: 24, maxPerItem: 12, count: 5, maxShared: 2 },
   preference: { minFeedback: 20, l2: 0.05, epochs: 300, learningRate: 0.3 },
 }

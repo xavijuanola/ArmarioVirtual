@@ -5,7 +5,8 @@ import OutfitCanvas from '../components/OutfitCanvas'
 import SwipeCard, { type SwipeDir, type SwipeHandle } from '../components/SwipeCard'
 import { BlobImage, Chip, btnPrimary } from '../components/ui'
 import { db, logWear, newId, todayISO, type Item } from '../db'
-import { generate, signature, type GeneratedOutfit } from '../engine/generate'
+import { forgotten, idleDays, inLaundry } from '../engine/availability'
+import { generate, signature, type GenerateOptions, type GeneratedOutfit } from '../engine/generate'
 import { trainPreference, type Feedback } from '../engine/preference'
 import { styleByName } from '../engine/styles'
 import { usePrefs } from '../prefs'
@@ -15,14 +16,15 @@ import { PALETTE, PALETTE_BY_NAME, PATTERNS, subcategoryLabel } from '../taxonom
 
 const BATCH = 5
 
-type Card = GeneratedOutfit & { llm?: boolean } // llm: explanation came from the PC's LLM
+// llm: explanation came from the PC's LLM; forgottenId: built around an item not worn for a long time
+type Card = GeneratedOutfit & { llm?: boolean; forgottenId?: string }
 
 /** Main screen: endless deck of generated outfits. Swipe right = like (saved), left = dislike. */
 export default function ForYou() {
   const items = useLiveQuery(() => db.items.toArray(), [])
   const rated = useLiveQuery(() => db.outfits.toArray(), [])
   const wearlogs = useLiveQuery(() => db.wearlogs.toArray(), [])
-  const { styles, recencyDays } = usePrefs()
+  const { styles, recencyDays, laundryDays, forgottenDays } = usePrefs()
   const pc = useProcessorStatus()
   const [params, setParams] = useSearchParams()
 
@@ -37,6 +39,7 @@ export default function ForYou() {
   const [notes, setNotes] = useState<string[]>([])
   const [exhausted, setExhausted] = useState(false)
   const shown = useRef(new Set<string>())
+  const forgottenShown = useRef(new Set<string>())
   const card = useRef<SwipeHandle>(null)
 
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items])
@@ -59,8 +62,11 @@ export default function ForYou() {
 
   const refill = useCallback(() => {
     if (!items || !rated || !wearlogs) return
+    const today = todayISO()
     const exclude = new Set([...shown.current, ...rated.map((o) => signature(o.item_ids))])
-    const r = generate(items, {
+    // Items in the wash are left out unless the user locked them on purpose.
+    const available = items.filter((i) => locked.includes(i.id) || !inLaundry(i, today, laundryDays))
+    const opts: GenerateOptions = {
       styles: chosenStyles,
       temperature: temperature ?? undefined,
       locked,
@@ -71,12 +77,29 @@ export default function ForYou() {
       preference: model ? (its, st) => model.predict(its, st) : undefined,
       exclude,
       count: BATCH,
-    })
-    r.outfits.forEach((o) => shown.current.add(o.signature))
+    }
+    const r = generate(available, opts)
+    const batch: Card[] = [...r.outfits]
+    // Now and then (one card per batch) an outfit around a forgotten item, if one fits the filters.
+    for (const f of forgotten(available, today, forgottenDays, laundryDays)) {
+      if (forgottenShown.current.has(f.id) || locked.includes(f.id)) continue
+      forgottenShown.current.add(f.id)
+      const k = batch.findIndex((o) => !o.forgottenId && o.item_ids.includes(f.id))
+      if (k >= 0) { // already in this batch: just say so on that card
+        batch[k] = { ...batch[k], forgottenId: f.id }
+        break
+      }
+      const extra = generate(available, { ...opts, locked: [...locked, f.id], exclude: new Set([...exclude, ...batch.map((o) => o.signature)]), count: 1 }).outfits[0]
+      if (extra) {
+        batch.splice(Math.min(2, batch.length), 0, { ...extra, forgottenId: f.id })
+        break
+      }
+    }
+    batch.forEach((o) => shown.current.add(o.signature))
     setNotes(r.notes)
-    if (!r.outfits.length) setExhausted(true)
-    setDeck((d) => [...d, ...r.outfits])
-  }, [items, rated, wearlogs, chosenStyles, temperature, locked, colors, recencyDays, model])
+    if (!batch.length) setExhausted(true)
+    setDeck((d) => [...d, ...batch])
+  }, [items, rated, wearlogs, chosenStyles, temperature, locked, colors, recencyDays, model, laundryDays, forgottenDays])
 
   // Better explanations from the PC's LLM for the next cards, as soon as the PC is reachable.
   const asked = useRef(new Set<string>())
@@ -110,6 +133,7 @@ export default function ForYou() {
   useEffect(() => {
     if (!ready) return
     shown.current = new Set()
+    forgottenShown.current = new Set()
     setDeck([])
     setExhausted(false)
   }, [ready, styleName, colors, locked.join(), temperature])
@@ -252,6 +276,11 @@ export default function ForYou() {
                 </span>
                 <span className="absolute top-2 right-2 rounded-full bg-stone-900 px-2.5 py-1 text-xs font-semibold text-white">{top.result.score}</span>
               </div>
+              {top.forgottenId && byId.get(top.forgottenId) && (
+                <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  💤 Hace {idleDays(byId.get(top.forgottenId)!, todayISO())} días que no te pones {subcategoryLabel(byId.get(top.forgottenId)!.category, byId.get(top.forgottenId)!.subcategory).toLowerCase()}. ¿Y si hoy sí?
+                </p>
+              )}
               <p className="px-1 text-sm text-stone-700">
                 {top.explanation}
                 {top.llm && <span className="ml-1 text-xs text-stone-400">✨</span>}

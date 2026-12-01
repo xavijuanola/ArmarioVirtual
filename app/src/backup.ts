@@ -7,7 +7,7 @@ export interface Snapshot {
   items: Item[]
   outfits: Outfit[]
   wearlogs: WearLog[]
-  prefs?: Pick<Prefs, 'styles' | 'recencyDays'> // style list + settings (absent in older backups)
+  prefs?: Pick<Prefs, 'styles' | 'recencyDays'> & Partial<Pick<Prefs, 'laundryDays' | 'forgottenDays'>> // style list + settings (absent in older backups)
 }
 
 const FORMAT = 'armario-backup'
@@ -81,7 +81,7 @@ export async function readSnapshot(): Promise<Snapshot> {
     items: await db.items.toArray(),
     outfits: await db.outfits.toArray(),
     wearlogs: await db.wearlogs.toArray(),
-    prefs: { styles: getPrefs().styles, recencyDays: getPrefs().recencyDays },
+    prefs: (({ styles, recencyDays, laundryDays, forgottenDays }) => ({ styles, recencyDays, laundryDays, forgottenDays }))(getPrefs()),
   }))
 }
 
@@ -93,7 +93,10 @@ export async function restoreSnapshot(snap: Snapshot): Promise<void> {
     await db.outfits.bulkAdd(snap.outfits)
     await db.wearlogs.bulkAdd(snap.wearlogs)
   })
-  if (snap.prefs) setPrefs({ styles: snap.prefs.styles, recencyDays: snap.prefs.recencyDays, rescoredHash: undefined })
+  if (snap.prefs) {
+    const { styles, recencyDays, laundryDays, forgottenDays } = snap.prefs
+    setPrefs({ styles, recencyDays, ...(laundryDays != null && { laundryDays }), ...(forgottenDays != null && { forgottenDays }), rescoredHash: undefined })
+  }
 }
 
 export async function exportZip(): Promise<void> {

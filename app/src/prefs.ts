@@ -8,11 +8,13 @@ const KEY = 'armario.prefs'
 export interface Prefs {
   styles: StyleDef[]
   recencyDays: number
+  laundryDays: number
+  forgottenDays: number
   lastBackupAt?: string // ISO
   rescoredHash?: string // style list last sent to /rescore
 }
 
-const defaults = (): Prefs => ({ styles: structuredClone(DEFAULT_STYLES), recencyDays: ENGINE.recency.days })
+const defaults = (): Prefs => ({ styles: structuredClone(DEFAULT_STYLES), recencyDays: ENGINE.recency.days, laundryDays: ENGINE.laundry.days, forgottenDays: ENGINE.forgotten.days })
 
 let prefs: Prefs = load()
 const listeners = new Set<() => void>()

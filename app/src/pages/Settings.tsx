@@ -170,6 +170,18 @@ export default function Settings() {
             onChange={(e) => setPrefs({ recencyDays: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })} />
           <span className="text-stone-600">días</span>
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="flex-1 text-stone-600">Una prenda «para lavar» vuelve sola a los</span>
+          <input type="number" min={1} max={30} className="w-16 rounded-lg border border-stone-300 p-1.5 text-center" value={prefs.laundryDays}
+            onChange={(e) => setPrefs({ laundryDays: Math.max(1, Math.min(30, Number(e.target.value) || 1)) })} />
+          <span className="text-stone-600">días</span>
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="flex-1 text-stone-600">Prenda olvidada si no te la pones en</span>
+          <input type="number" min={7} max={365} className="w-16 rounded-lg border border-stone-300 p-1.5 text-center" value={prefs.forgottenDays}
+            onChange={(e) => setPrefs({ forgottenDays: Math.max(7, Math.min(365, Number(e.target.value) || 7)) })} />
+          <span className="text-stone-600">días</span>
+        </label>
       </section>
 
       <section className="space-y-3 rounded-2xl bg-white p-4">

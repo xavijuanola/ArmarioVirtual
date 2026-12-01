@@ -29,6 +29,7 @@ export interface Item {
   times_worn: number
   last_worn: string | null // ISO date
   created_at: string // ISO datetime
+  laundry_since?: string | null // YYYY-MM-DD the item went to the wash; null/absent = available
 }
 
 export interface Outfit {
@@ -180,3 +181,9 @@ export async function unlogWear(logId: number) {
     }
   })
 }
+
+/** Put an item in the wash (or take it out). */
+export const setLaundry = (id: string, inWash: boolean) => db.items.update(id, { laundry_since: inWash ? todayISO() : null })
+
+/** "Lavadora hecha": everything in the wash is available again. */
+export const laundryDone = () => db.items.filter((i) => !!i.laundry_since).modify({ laundry_since: null })

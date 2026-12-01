@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ItemForm from '../components/ItemForm'
 import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
-import { db, EDITABLE_FIELDS, FROM_PHOTO_NOTE, type Item, type ItemAttributes } from '../db'
+import { db, EDITABLE_FIELDS, FROM_PHOTO_NOTE, setLaundry, todayISO, type Item, type ItemAttributes } from '../db'
+import { inLaundry } from '../engine/availability'
+import { usePrefs } from '../prefs'
 import { resizeImage } from '../images'
 import { getPrefs, styleTexts } from '../prefs'
 import { processPhoto } from '../processor'
@@ -18,6 +20,7 @@ export default function ItemDetail() {
   const item = useLiveQuery(() => db.items.get(id!), [id])
   const [attrs, setAttrs] = useState<ItemAttributes>()
   const photoInput = useRef<HTMLInputElement>(null)
+  const { laundryDays } = usePrefs()
   const [rephoto, setRephoto] = useState('')
 
   useEffect(() => {
@@ -72,7 +75,12 @@ export default function ItemDetail() {
         Puesta {item.times_worn} {item.times_worn === 1 ? 'vez' : 'veces'}
         {item.last_worn && ` · última: ${item.last_worn}`} · añadida {item.created_at.slice(0, 10)}
       </div>
-      <button className={`${btnPrimary} w-full`} onClick={() => navigate(`/?lock=${item.id}`)}>Outfits con esta prenda</button>
+      <div className="grid grid-cols-2 gap-3">
+        <button className={btnPrimary} onClick={() => navigate(`/?lock=${item.id}`)}>Outfits con esta prenda</button>
+        {inLaundry(item, todayISO(), laundryDays)
+          ? <button className={`${btnSecondary} bg-sky-50`} onClick={() => setLaundry(item.id, false)}>🧺 Ya está limpia</button>
+          : <button className={btnSecondary} onClick={() => setLaundry(item.id, true)}>🧺 Para lavar</button>}
+      </div>
       <ItemForm value={attrs} onChange={setAttrs} />
       <div className="sticky bottom-20 grid grid-cols-2 gap-3 pt-2">
         <button className={`${btnSecondary} text-red-700`} onClick={remove}>Eliminar</button>

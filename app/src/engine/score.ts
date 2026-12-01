@@ -37,7 +37,7 @@ export function normalizedStyleScores(wardrobe: EngineItem[], style: string): Ma
 }
 
 const DAY_MS = 86_400_000
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS)
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS)
 
 export function lastWornMap(wearLog: WearEntry[]): Map<string, string> {
   const lastWorn = new Map<string, string>()

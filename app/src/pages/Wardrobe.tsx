@@ -3,7 +3,8 @@ import { usePrefs } from '../prefs'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BlobImage, Chip } from '../components/ui'
-import { db, type Item } from '../db'
+import { db, laundryDone, todayISO, type Item } from '../db'
+import { forgotten, idleDays, inLaundry } from '../engine/availability'
 import { itemAllowed } from '../engine/rules'
 import { normalizedStyleScores } from '../engine/score'
 import { styleByName } from '../engine/styles'
@@ -25,7 +26,9 @@ function searchText(it: Item): string {
 }
 
 export default function Wardrobe() {
-  const { styles } = usePrefs()
+  const { styles, laundryDays, forgottenDays } = usePrefs()
+  const today = todayISO()
+  const [view, setView] = useState<'' | 'laundry' | 'forgotten'>('')
   const items = useLiveQuery(() => db.items.orderBy('created_at').reverse().toArray(), [])
   const [category, setCategory] = useState<Category | ''>('')
   const [color, setColor] = useState('')
@@ -38,7 +41,9 @@ export default function Wardrobe() {
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
     const style = styleByName(styles, styleName)
-    const list = (items ?? []).filter(
+    const base = view === 'forgotten' ? forgotten(items ?? [], today, forgottenDays, laundryDays)
+      : view === 'laundry' ? (items ?? []).filter((it) => inLaundry(it, today, laundryDays)) : items ?? []
+    const list = base.filter(
       (it) =>
         (!category || it.category === category) &&
         (!color || it.colors.some((c) => c.name === color)) &&
@@ -47,11 +52,13 @@ export default function Wardrobe() {
         (!style || itemAllowed(it, style)) &&
         (!needle || searchText(it).includes(needle)),
     )
-    if (!style) return list
+    if (!style || view === 'forgotten') return list
     // Items that fit the style best first (embedding scores, normalized across the wardrobe).
     const fit = normalizedStyleScores(items ?? [], style.name)
     return [...list].sort((a, b) => (fit.get(b.id) ?? 0.5) - (fit.get(a.id) ?? 0.5))
-  }, [items, category, color, season, formality, styleName, styles, q])
+  }, [items, category, color, season, formality, styleName, styles, q, view, today, laundryDays, forgottenDays])
+  const nLaundry = useMemo(() => (items ?? []).filter((it) => inLaundry(it, today, laundryDays)).length, [items, today, laundryDays])
+  const nForgotten = useMemo(() => forgotten(items ?? [], today, forgottenDays, laundryDays).length, [items, today, forgottenDays, laundryDays])
 
   if (!items) return null
 
@@ -81,6 +88,18 @@ export default function Wardrobe() {
           </Chip>
         ))}
       </div>
+      {(nLaundry > 0 || nForgotten > 0 || view) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip active={view === 'laundry'} onClick={() => setView(view === 'laundry' ? '' : 'laundry')}>🧺 Para lavar ({nLaundry})</Chip>
+          <Chip active={view === 'forgotten'} onClick={() => setView(view === 'forgotten' ? '' : 'forgotten')}>💤 Olvidadas ({nForgotten})</Chip>
+          {view === 'laundry' && nLaundry > 0 && (
+            <button className="ml-auto text-sm font-medium underline" onClick={async () => { await laundryDone(); setView('') }}>Lavadora hecha</button>
+          )}
+        </div>
+      )}
+      {view === 'forgotten' && (
+        <p className="text-xs text-stone-500">Prendas que no te pones desde hace {forgottenDays} días o más. Toca una y pulsa «Outfits con esta prenda».</p>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <select className={select} value={styleName} onChange={(e) => setStyleName(e.target.value)} aria-label="Estilo">
           <option value="">Estilo</option>
@@ -110,8 +129,10 @@ export default function Wardrobe() {
           <div className="text-xs text-stone-500">{shown.length} de {items.length} prendas</div>
           <div className="grid grid-cols-3 gap-2">
             {shown.map((it) => (
-              <Link key={it.id} to={`/item/${it.id}`} className="overflow-hidden rounded-xl bg-white">
-                <BlobImage blob={it.images.thumbnail} className="aspect-square w-full object-contain" alt={subcategoryLabel(it.category, it.subcategory)} />
+              <Link key={it.id} to={`/item/${it.id}`} className="relative overflow-hidden rounded-xl bg-white">
+                <BlobImage blob={it.images.thumbnail} className={`aspect-square w-full object-contain ${inLaundry(it, today, laundryDays) ? 'opacity-40' : ''}`} alt={subcategoryLabel(it.category, it.subcategory)} />
+                {inLaundry(it, today, laundryDays) && <span className="absolute top-1 right-1 text-lg" title="Para lavar">🧺</span>}
+                {view === 'forgotten' && <span className="absolute top-1 left-1 rounded bg-white/90 px-1 text-[10px] text-stone-600">{idleDays(it, today)} días</span>}
                 <div className="flex items-center gap-1 px-2 py-1.5">
                   {it.colors.slice(0, 3).map((c) => (
                     <span key={c.name} className="h-2.5 w-2.5 shrink-0 rounded-full border border-stone-300" style={{ background: c.hex }} />
