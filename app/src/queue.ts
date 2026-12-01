@@ -8,7 +8,7 @@ import { resizeImage } from './images'
 import { health, HttpError, NetworkError, identifyPhoto, processPhoto, type Health } from './processor'
 
 const POLL_MS = 60_000
-const UPLOAD_PX = 2048
+export const UPLOAD_PX = 2048
 
 export interface ProcessorStatus {
   reachable: boolean | null // null = not checked yet
@@ -89,7 +89,7 @@ async function drain() {
     try {
       if (entry.kind === 'wear') {
         const items = (await db.items.toArray()).map((i) => ({ id: i.id, category: i.category }))
-        await db.queue.update(entry.id, { status: 'review', wear: await identifyPhoto(entry.photo, items) })
+        await db.queue.update(entry.id, { status: 'review', wear: await identifyPhoto(entry.photo, items, styleTexts(getPrefs().styles)) })
       } else {
         const styles = styleTexts(getPrefs().styles)
         const result = await processPhoto(entry.id, entry.photo, styles)

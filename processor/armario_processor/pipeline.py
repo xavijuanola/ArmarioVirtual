@@ -59,8 +59,9 @@ def _scale(models: ModelsLike, img_emb: np.ndarray, templates: list[str], desc: 
     return int(np.clip(round(PRIOR_WEIGHT * prior + (1 - PRIOR_WEIGHT) * expected), 1, 5)), float(p.max())
 
 
-def tag(models: ModelsLike, img_emb: np.ndarray) -> dict:
-    subs = [(cat, sub, *v) for cat, d in SUBCATEGORIES.items() for sub, v in d.items()]
+def tag(models: ModelsLike, img_emb: np.ndarray, categories: list[str] | None = None) -> dict:
+    """categories: restrict the prediction (a mirror-photo region already knows it is, say, shoes)."""
+    subs = [(cat, sub, *v) for cat, d in SUBCATEGORIES.items() for sub, v in d.items() if not categories or cat in categories]
     p = zero_shot(models, img_emb, [f"a photo of {desc}" for _, _, desc, _, _ in subs])
     i = int(p.argmax())
     category, subcategory, desc, f_prior, w_prior = subs[i]
@@ -118,26 +119,40 @@ def process(photo: bytes, item_id: str, styles: list[dict], models: ModelsLike) 
     lap("decode")
 
     cutout = crop_to_alpha(models.remove_background(img))
-    cutout.thumbnail((CUTOUT_PX, CUTOUT_PX), Image.Resampling.LANCZOS)
     lap("background")
+    result, emb = describe(cutout, styles, models)
+    timings.update(result.pop("timings_ms"))
+    timings["total"] = round(sum(timings.values()), 1)
+    return {"item_id": item_id, **result, "source_px": source_px, "timings_ms": timings}, emb
 
+
+def describe(cutout: Image.Image, styles: list[dict], models: ModelsLike,
+             categories: list[str] | None = None) -> tuple[dict, np.ndarray]:
+    """RGBA cutout (alpha = garment) -> images, tags, colors, style scores; and its embedding."""
+    timings: dict[str, float] = {}
+    t = time.perf_counter()
+
+    def lap(name: str):
+        nonlocal t
+        now = time.perf_counter()
+        timings[name] = round((now - t) * 1000, 1)
+        t = now
+
+    cutout = cutout.copy()
+    cutout.thumbnail((CUTOUT_PX, CUTOUT_PX), Image.Resampling.LANCZOS)
     colors = extract_colors(np.asarray(cutout))
     lap("colors")
 
-    on_white = Image.new("RGB", cutout.size, (255, 255, 255))
-    on_white.paste(cutout, mask=cutout.getchannel("A"))
-    emb = models.embed_image(on_white)
-    tags = tag(models, emb)
+    emb = models.embed_image(on_white(cutout))
+    tags = tag(models, emb, categories)
     scores = style_scores(models, emb, styles)
     lap("tagging")
 
     cutout_b64 = _webp_b64(cutout, CUTOUT_PX, 85)
     thumb_b64 = _webp_b64(cutout, THUMB_PX, 80)
     lap("encode")
-    timings["total"] = round(sum(timings.values()), 1)
 
     return {
-        "item_id": item_id,
         "cutout_webp": cutout_b64,
         "thumbnail_webp": thumb_b64,
         "category": tags["category"],
@@ -149,6 +164,11 @@ def process(photo: bytes, item_id: str, styles: list[dict], models: ModelsLike) 
         "warmth": tags["warmth"],
         "style_scores": scores,
         "confidences": tags["confidences"],
-        "source_px": source_px,
         "timings_ms": timings,
     }, emb
+
+
+def on_white(rgba: Image.Image) -> Image.Image:
+    out = Image.new("RGB", rgba.size, (255, 255, 255))
+    out.paste(rgba, mask=rgba.getchannel("A"))
+    return out

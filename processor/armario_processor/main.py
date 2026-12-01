@@ -37,6 +37,7 @@ class IdentifyItem(BaseModel):
 
 
 IDENTIFY_ITEMS = TypeAdapter(list[IdentifyItem])
+NEW_IDS = TypeAdapter(list[uuid.UUID])
 
 
 class RescoreRequest(BaseModel):
@@ -122,20 +123,27 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         return result
 
     @app.post("/identify", dependencies=[Depends(require_token)])
-    def identify_outfit(photo: UploadFile = File(...), items: str = Form("[]")):
-        """Mirror photo: which of the phone's items am I wearing? Returns candidates per body region."""
+    def identify_outfit(photo: UploadFile = File(...), items: str = Form("[]"), new_ids: str = Form("[]"),
+                        styles: str = Form("[]")):
+        """Mirror photo: which of the phone's items am I wearing? Returns candidates per body region, and a
+        new-item proposal (with one of the phone's new_ids) for regions that match nothing well."""
         try:
             item_list = [i.model_dump() for i in IDENTIFY_ITEMS.validate_json(items)]
+            fresh = [str(i) for i in NEW_IDS.validate_json(new_ids)][:10]
+            style_list = [s.model_dump() for s in STYLES.validate_json(styles)]
         except ValidationError as e:
-            raise HTTPException(422, f"invalid items: {e.errors()[0]['msg']}")
+            raise HTTPException(422, f"invalid input: {e.errors()[0]['msg']}")
         data = photo.file.read(settings.max_upload_mb * 1024 * 1024 + 1)
         if len(data) > settings.max_upload_mb * 1024 * 1024:
             raise HTTPException(413, f"photo larger than {settings.max_upload_mb} MB")
         try:
-            result = identify(data, item_list, store.all(), models)
+            result, new_embeddings = identify(data, item_list, store.all(), models, fresh, style_list)
         except UnidentifiedImageError:
             raise HTTPException(415, "unsupported image format")
-        log.info("identified %d regions in %s ms", len(result["regions"]), result["timings_ms"]["total"])
+        for item_id, emb in new_embeddings.items():
+            store.put(item_id, settings.clip_model, emb)
+        log.info("identified %d regions (%d new) in %s ms", len(result["regions"]), len(new_embeddings),
+                 result["timings_ms"]["total"])
         return result
 
     @app.post("/rescore", dependencies=[Depends(require_token)])

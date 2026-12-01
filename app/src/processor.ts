@@ -1,5 +1,5 @@
 // HTTP client for the PC processor. The app works without it; it is only needed to process new photos.
-import { EDITABLE_FIELDS, type EditableField, type IdentifiedOutfit, type ItemAttributes, type ProcessedItem } from './db'
+import { EDITABLE_FIELDS, newId, type EditableField, type IdentifiedOutfit, type ItemAttributes, type ProcessedItem } from './db'
 import type { Category, Pattern, Season } from './taxonomy'
 
 const CONFIG_KEY = 'armario.processor'
@@ -185,26 +185,43 @@ export async function pushBackup(zip: Uint8Array) {
 }
 
 export interface IdentifyResponse {
-  regions: { region: string; crop_webp: string; candidates: { item_id: string; similarity: number }[] }[]
+  regions: {
+    region: string
+    crop_webp: string
+    candidates: { item_id: string; similarity: number }[]
+    proposal?: ProcessResponse
+  }[]
   photo_webp: string
 }
 
+const MAX_REGIONS = 6
+
 /** Mirror photo -> candidate wardrobe items per body region (only items the phone sent can be returned). */
-export async function identifyPhoto(photo: Blob, items: { id: string; category: string }[]): Promise<IdentifiedOutfit> {
+/** Regions that match nothing well come back as new-item proposals, using ids generated here. */
+export async function identifyPhoto(
+  photo: Blob, items: { id: string; category: string }[], styles: { name: string; description: string }[] = [],
+): Promise<IdentifiedOutfit> {
+  const newIds = Array.from({ length: MAX_REGIONS }, newId)
   const form = new FormData()
   form.append('items', JSON.stringify(items))
+  form.append('new_ids', JSON.stringify(newIds))
+  form.append('styles', JSON.stringify(styles))
   form.append('photo', photo, 'photo')
   const r: IdentifyResponse = await (await call('/identify', { method: 'POST', body: form }, PROCESS_TIMEOUT_MS)).json()
-  return toIdentified(r, new Set(items.map((i) => i.id)))
+  return toIdentified(r, new Set(items.map((i) => i.id)), new Set(newIds))
 }
 
-export function toIdentified(r: IdentifyResponse, known: Set<string>): IdentifiedOutfit {
+export function toIdentified(r: IdentifyResponse, known: Set<string>, newIds = new Set<string>()): IdentifiedOutfit {
   return {
     photo: b64ToBlob(r.photo_webp, 'image/webp'),
     regions: r.regions.map((g) => ({
       region: g.region,
       crop: b64ToBlob(g.crop_webp, 'image/webp'),
       candidates: g.candidates.filter((c) => known.has(c.item_id)),
+      // Only ids we generated for this photo: never adopt an id the PC made up or one already in use.
+      ...(g.proposal && newIds.has(g.proposal.item_id) && !known.has(g.proposal.item_id)
+        ? { proposal: { id: g.proposal.item_id, item: toProcessedItem(g.proposal) } }
+        : {}),
     })),
   }
 }

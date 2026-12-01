@@ -74,6 +74,16 @@ describe('mirror photo identification', () => {
     expect(r.regions[0].candidates.map((c) => c.item_id)).toEqual(['mine'])
     expect(r.photo.type).toBe('image/webp')
   })
+  it('keeps new-item proposals only with ids generated for this photo', () => {
+    const fresh = '00000000-0000-4000-8000-0000000000a1'
+    const region = (item_id: string) => ({ region: 'upper', crop_webp: btoa('x'), candidates: [], proposal: { ...response, item_id } })
+    const r = toIdentified({ photo_webp: btoa('RIFF'), regions: [region(fresh), region('made-up'), region('mine')] },
+      new Set(['mine']), new Set([fresh, 'mine']))
+    expect(r.regions[0].proposal?.id).toBe(fresh)
+    expect(r.regions[0].proposal?.item.attributes.subcategory).toBe('shirt')
+    expect(r.regions[1].proposal).toBeUndefined()
+    expect(r.regions[2].proposal).toBeUndefined() // already an item on the phone
+  })
 })
 
 describe('parseConnectionCode', () => {

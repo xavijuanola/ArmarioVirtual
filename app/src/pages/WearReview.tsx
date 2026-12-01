@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { BlobImage, Field, btnPrimary, btnSecondary } from '../components/ui'
-import { db, logWear, todayISO, type Item } from '../db'
+import { db, itemFromPhoto, logWear, todayISO, type Item } from '../db'
 import { preselected } from '../processor'
 import { CATEGORIES, subcategoryLabel, type Category } from '../taxonomy'
 
@@ -24,7 +24,8 @@ export default function WearReview() {
 
   useEffect(() => {
     if (entry?.wear && picked === null) {
-      setPicked(entry.wear.regions.map((r) => preselected(r.candidates)).filter((x): x is string => !!x))
+      // A clear match is preselected; a garment the wardrobe does not have yet is preselected as new.
+      setPicked(entry.wear.regions.map((r) => preselected(r.candidates) ?? r.proposal?.id).filter((x): x is string => !!x))
       if (entry.date) setDate(entry.date)
     }
   }, [entry, picked])
@@ -34,13 +35,16 @@ export default function WearReview() {
     return <p className="text-stone-500">{entry === null ? 'Foto no encontrada.' : 'La foto aún no se ha procesado.'}</p>
   }
   const toggle = (itemId: string) => setPicked((p) => (p!.includes(itemId) ? p!.filter((x) => x !== itemId) : [...p!, itemId]))
-  const shownIds = new Set(entry.wear.regions.flatMap((r) => r.candidates.map((c) => c.item_id)))
+  const proposals = entry.wear.regions.flatMap((r) => (r.proposal ? [itemFromPhoto(r.proposal.id, r.proposal.item)] : []))
+  const newPicked = proposals.filter((it) => picked.includes(it.id))
+  const shownIds = new Set([...entry.wear.regions.flatMap((r) => r.candidates.map((c) => c.item_id)), ...proposals.map((p) => p.id)])
   const extra = picked.filter((pid) => !shownIds.has(pid)).map((pid) => byId.get(pid)).filter((i): i is Item => !!i)
 
   const save = async () => {
     setSaving(true)
     try {
-      await logWear(picked, date, entry.wear!.photo)
+      const createdAt = new Date().toISOString()
+      await logWear(picked, date, entry.wear!.photo, newPicked.map((it) => ({ ...it, created_at: createdAt })))
       await db.queue.delete(entry.id)
       navigate('/history', { replace: true })
     } finally {
@@ -48,7 +52,7 @@ export default function WearReview() {
     }
   }
 
-  const thumb = (it: Item, sim?: number) => (
+  const thumb = (it: Item, sim?: number, isNew = false) => (
     <button
       key={it.id}
       onClick={() => toggle(it.id)}
@@ -56,6 +60,7 @@ export default function WearReview() {
       title={subcategoryLabel(it.category, it.subcategory)}
     >
       <BlobImage blob={it.images.thumbnail} className="aspect-square w-full object-contain" />
+      {isNew && <span className="absolute inset-x-0 bottom-0 truncate bg-emerald-700/90 px-1 py-0.5 text-center text-[10px] font-medium text-white">Nueva: {subcategoryLabel(it.category, it.subcategory)}</span>}
       {sim !== undefined && <span className="absolute right-1 bottom-1 rounded bg-white/90 px-1 text-[10px]">{Math.round(sim * 100)}%</span>}
       {picked.includes(it.id) && <span className="absolute top-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-emerald-600 text-xs text-white">✓</span>}
     </button>
@@ -65,7 +70,10 @@ export default function WearReview() {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">¿Qué llevas?</h1>
       <BlobImage blob={entry.wear.photo} className="max-h-96 w-full rounded-2xl bg-stone-100 object-contain" />
-      <p className="text-sm text-stone-500">Marca las prendas que llevas. Las que el PC ve claras ya vienen marcadas.</p>
+      <p className="text-sm text-stone-500">
+        Marca las prendas que llevas. Las que el PC ve claras ya vienen marcadas.
+        {proposals.length > 0 && ' Las marcadas como «Nueva» no están en tu armario: se añadirán al guardar.'}
+      </p>
 
       {entry.wear.regions.length === 0 && <p className="text-sm text-amber-700">No se reconoció ropa en la foto. Añade las prendas a mano.</p>}
       {entry.wear.regions.map((r) => (
@@ -74,8 +82,9 @@ export default function WearReview() {
             <BlobImage blob={r.crop} className="h-12 w-12 rounded-lg bg-stone-100 object-contain" />
             <span className="text-sm font-medium">{REGION_LABEL[r.region] ?? r.region}</span>
           </div>
-          {r.candidates.length ? (
+          {r.candidates.length || r.proposal ? (
             <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              {r.proposal && thumb(proposals.find((p) => p.id === r.proposal!.id)!, undefined, true)}
               {r.candidates.map((c) => byId.get(c.item_id)).map((it, k) => it && thumb(it, r.candidates[k].similarity))}
             </div>
           ) : (

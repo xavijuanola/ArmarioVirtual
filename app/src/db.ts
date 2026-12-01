@@ -62,7 +62,13 @@ export interface ProcessedItem {
 /** Which wardrobe items the PC recognized in a mirror photo, per body region. */
 export interface IdentifiedOutfit {
   photo: Blob // WebP, max 1024 px; kept with the wear log
-  regions: { region: string; crop: Blob; candidates: { item_id: string; similarity: number }[] }[]
+  regions: {
+    region: string
+    crop: Blob
+    candidates: { item_id: string; similarity: number }[]
+    // Matches nothing well: the region processed as a new item (its id is already the item's id on the PC).
+    proposal?: { id: string; item: ProcessedItem }
+  }[]
 }
 
 /**
@@ -139,8 +145,20 @@ export function newId(): string {
 export const todayISO = () => new Date().toLocaleDateString('sv-SE')
 
 /** "Me lo pongo hoy": log the wear and update each item's counters. */
-export async function logWear(itemIds: string[], date = todayISO(), photo?: Blob) {
+/** A garment first seen in a mirror photo, saved as predicted (all fields stay editable later). */
+export function itemFromPhoto(id: string, p: ProcessedItem, createdAt = new Date().toISOString()): Item {
+  const { notes: _, ...attrs } = p.attributes
+  return {
+    id, images: p.images, ...attrs, style_scores: p.style_scores, confidences: p.confidences,
+    user_edited_fields: [], notes: FROM_PHOTO_NOTE, times_worn: 0, last_worn: null, created_at: createdAt,
+  }
+}
+export const FROM_PHOTO_NOTE = 'Creada desde una foto del día.'
+
+/** Log a day's outfit; newItems (garments first seen in the photo) are created in the same transaction. */
+export async function logWear(itemIds: string[], date = todayISO(), photo?: Blob, newItems: Item[] = []) {
   await db.transaction('rw', db.wearlogs, db.items, async () => {
+    if (newItems.length) await db.items.bulkAdd(newItems)
     await db.wearlogs.add(photo ? { item_ids: itemIds, date, photo } : { item_ids: itemIds, date })
     await db.items.where('id').anyOf(itemIds).modify((it) => {
       it.times_worn += 1

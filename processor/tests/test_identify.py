@@ -62,3 +62,42 @@ def test_identify_validates_input(tmp_path, fake_models):
 def test_identify_requires_token(tmp_path, fake_models):
     c = TestClient(create_app(Settings(_env_file=None, data_dir=tmp_path, token="t"), fake_models))
     assert c.post("/identify", data={"items": "[]"}, files={"photo": ("m.jpg", mirror_photo(), "image/jpeg")}).status_code == 401
+
+
+GREEN = (40, 140, 60)
+NEW = ["00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"]
+
+
+def test_unknown_region_comes_back_as_new_item_and_is_recognized_next_time(tmp_path, fake_models):
+    c = setup(tmp_path, fake_models)
+    fake_models.seg_colors[GREEN] = 4
+    photo = synthetic_photo(size=(900, 1600), bg=(235, 235, 230), shapes=(
+        (GREEN, (0.3, 0.15, 0.7, 0.45)), (BEIGE, (0.33, 0.45, 0.67, 0.85))))
+    styles = json.dumps([{"name": "casual", "description": "a casual outfit"}])
+    r = c.post("/identify", data={"items": ITEMS, "new_ids": json.dumps(NEW), "styles": styles},
+               files={"photo": ("m.jpg", photo, "image/jpeg")})
+    assert r.status_code == 200, r.text
+    regions = {reg["region"]: reg for reg in r.json()["regions"]}
+    assert "proposal" not in regions["lower"]  # the chinos are known
+    p = regions["upper"]["proposal"]
+    assert p["item_id"] == NEW[0]
+    assert p["category"] in ("top", "outerwear", "knitwear")  # restricted to what the region can be
+    assert p["colors"][0]["name"] == "green" and set(p["style_scores"]) == {"casual"}
+    cutout = Image.open(io.BytesIO(base64.b64decode(p["cutout_webp"])))
+    assert cutout.mode == "RGBA" and cutout.getpixel((0, 0))[3] == 0  # background removed by the mask
+
+    items = json.loads(ITEMS) + [{"id": NEW[0], "category": p["category"]}]
+    r = c.post("/identify", data={"items": json.dumps(items), "new_ids": json.dumps(NEW[1:])},
+               files={"photo": ("m.jpg", photo, "image/jpeg")})
+    upper = next(reg for reg in r.json()["regions"] if reg["region"] == "upper")
+    assert upper["candidates"][0]["item_id"] == NEW[0] and "proposal" not in upper
+
+
+def test_identify_without_new_ids_proposes_nothing(tmp_path, fake_models):
+    c = setup(tmp_path, fake_models)
+    fake_models.seg_colors[GREEN] = 4
+    photo = synthetic_photo(size=(900, 1600), bg=(235, 235, 230), shapes=((GREEN, (0.3, 0.15, 0.7, 0.45)),))
+    r = c.post("/identify", data={"items": ITEMS}, files={"photo": ("m.jpg", photo, "image/jpeg")})
+    assert all("proposal" not in reg for reg in r.json()["regions"])
+    assert c.post("/identify", data={"items": ITEMS, "new_ids": '["x"]'},
+                  files={"photo": ("m.jpg", photo, "image/jpeg")}).status_code == 422
