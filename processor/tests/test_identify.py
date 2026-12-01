@@ -101,3 +101,24 @@ def test_identify_without_new_ids_proposes_nothing(tmp_path, fake_models):
     assert all("proposal" not in reg for reg in r.json()["regions"])
     assert c.post("/identify", data={"items": ITEMS, "new_ids": '["x"]'},
                   files={"photo": ("m.jpg", photo, "image/jpeg")}).status_code == 422
+
+
+def test_balance_light_neutralizes_a_warm_dim_wall():
+    import numpy as np
+
+    from armario_processor.identify import balance_light
+
+    wall, shirt = np.array([240, 240, 240]), np.array([40, 60, 150])
+    warm = np.array([1.0, 0.82, 0.6]) * 0.65
+    a = np.zeros((100, 100, 3))
+    a[:] = wall * warm
+    a[30:70, 30:70] = shirt * warm
+    background = np.ones((100, 100), bool)
+    background[30:70, 30:70] = False
+    out = np.asarray(balance_light(Image.fromarray(a.astype(np.uint8)), background)).astype(int)
+    assert np.abs(out[5, 5] - out[5, 5].mean()).max() <= 3  # wall is neutral again
+    assert out[5, 5].mean() > 195  # brighter (exposure is capped at 1.6x)
+    ratio = out[50, 50] / out[50, 50].sum()
+    assert np.abs(ratio - shirt / shirt.sum()).max() < 0.03  # the shirt gets its hue back
+    balanced = Image.fromarray(np.full((100, 100, 3), 240, np.uint8))
+    assert balance_light(balanced, background) is balanced  # already fine: untouched

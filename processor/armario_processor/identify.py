@@ -25,6 +25,9 @@ CROP_PX = 256
 CUTOUT_SRC_PX = 2048  # new items are cut from the photo at this size (segmentation runs at WORK_PX)
 # Below this best similarity the region is proposed as a new item (same scale as the app's preselect threshold).
 NEW_ITEM_BELOW = 0.6
+LIGHT_GAIN = (0.6, 1.7)  # per-channel white balance limits
+LIGHT_EXPOSURE = (1.0, 1.6)  # only brighten, at most this much
+LIGHT_WHITE = 235.0  # the brightest background pixels should look this bright
 
 
 def _b64_webp(img: Image.Image, max_px: int, quality: int) -> str:
@@ -44,6 +47,23 @@ def region_cutout(img: Image.Image, mask: np.ndarray, pad: float = 0.03) -> Imag
     bbox = m.point(lambda a: 255 if a > 16 else 0).getbbox()
     p = int(pad * max(img.size))
     return rgba.crop((max(0, bbox[0] - p), max(0, bbox[1] - p), min(img.width, bbox[2] + p), min(img.height, bbox[3] + p)))
+
+
+def balance_light(img: Image.Image, background: np.ndarray) -> Image.Image:
+    """White balance + exposure for a mirror photo taken under home lighting, from its background (the wall):
+    the brightest background pixels are taken as white. Used for new-item cutouts only, so their colors read
+    like a product photo; matching keeps the original pixels. No-op for photos that are already balanced."""
+    bg_mask = np.asarray(Image.fromarray(background.astype(np.uint8) * 255).resize(img.size, Image.Resampling.NEAREST)) > 0
+    if bg_mask.mean() < 0.05:
+        return img
+    a = np.asarray(img).astype(np.float32)
+    bg = a[bg_mask]
+    lum = bg.mean(1)
+    ref = np.median(bg[lum >= np.percentile(lum, 90)], 0)
+    gains = np.clip(ref.mean() / np.maximum(ref, 1), *LIGHT_GAIN) * np.clip(LIGHT_WHITE / max(float(ref.mean()), 1), *LIGHT_EXPOSURE)
+    if np.allclose(gains, 1, atol=0.02):
+        return img
+    return Image.fromarray(np.clip(a * gains, 0, 255).astype(np.uint8))
 
 
 def identify(photo: bytes, items: list[dict], embeddings: dict[str, np.ndarray], models,
@@ -67,6 +87,13 @@ def identify(photo: bytes, items: list[dict], embeddings: dict[str, np.ndarray],
             by_cat.setdefault(it["category"], []).append(it["id"])
 
     free_ids = list(new_ids or [])
+    balanced: list[Image.Image] = []  # computed once, on the first new item
+
+    def balanced_full() -> Image.Image:
+        if not balanced:
+            balanced.append(balance_light(full, labels == 0))
+        return balanced[0]
+
     new_embeddings: dict[str, np.ndarray] = {}
     regions = []
     for name, spec in REGIONS.items():
@@ -85,10 +112,11 @@ def identify(photo: bytes, items: list[dict], embeddings: dict[str, np.ndarray],
         }
         if free_ids and (not sims or sims[0][0] < NEW_ITEM_BELOW):
             item_id = free_ids.pop(0)
-            proposal, new_emb = describe(cutout, styles or [], models, spec["categories"])
+            proposal, _ = describe(region_cutout(balanced_full(), mask), styles or [], models, spec["categories"])
             proposal.pop("timings_ms")
             region["proposal"] = {"item_id": item_id, **proposal}
-            new_embeddings[item_id] = new_emb
+            # Store the embedding of the unbalanced crop: later mirror photos are matched the same way.
+            new_embeddings[item_id] = emb
         regions.append(region)
     timings["match"] = round((time.perf_counter() - t) * 1000, 1)
     timings["total"] = round((time.perf_counter() - t0) * 1000, 1)
