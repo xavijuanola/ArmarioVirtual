@@ -142,7 +142,8 @@ Photos are processed one at a time on the GPU.
   Ajustes shows whether it was granted. On iOS it is usually granted once the app is installed on the home screen.
 - When the PC is reachable, the app pushes a full snapshot (data + images + styles) to
   `processor/data/backups/<name>/` every 6 h and the PC keeps the last 10 per person.
-- Ajustes → Exportar / Importar .zip for manual copies. Importing replaces all data on the phone.
+- Ajustes → Restaurar desde el PC lists that person's backups on the PC (date, items, outfits, days) and restores one.
+- Ajustes → Exportar / Importar .zip for manual copies. Importing or restoring replaces all data on the phone.
 
 ## Processor API
 
@@ -157,3 +158,5 @@ All endpoints except `/health` require a user's token in `X-Armario-Token` once 
 | `POST /explain` | up to 5 outfits as JSON (no images) | Spanish explanations from Ollama; only ids that were sent are accepted |
 | `POST /identify` | multipart `photo` (mirror photo), `items` JSON `[{id, category}]`, optional `new_ids` (UUIDs) and `styles` | wardrobe candidates per body region; a region that matches nothing well (< 0.6) also returns a processed new item (`proposal`) using one of `new_ids` |
 | `POST /backup` | multipart `snapshot` (.zip) | stored in `processor/data/backups/` |
+| `GET /backups` | | the caller's backups, newest first, with item/outfit/day counts |
+| `GET /backups/{name}` | | download one of the caller's backups |

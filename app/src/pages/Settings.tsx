@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { btnPrimary, btnSecondary } from '../components/ui'
-import { exportZip, importZip } from '../backup'
+import { exportZip, importZip, restoreFromPc } from '../backup'
 import { db } from '../db'
-import { getConfig, parseConnectionCode, setConfig } from '../processor'
+import { getConfig, listBackups, parseConnectionCode, setConfig, type PcBackup } from '../processor'
 import { runQueue, useProcessorStatus } from '../queue'
 import StyleEditor from '../components/StyleEditor'
 import { setPrefs, usePrefs } from '../prefs'
@@ -15,6 +15,7 @@ export default function Settings() {
   const [estimate, setEstimate] = useState<StorageEstimate>()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [pcBackups, setPcBackups] = useState<PcBackup[] | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const counts = useLiveQuery(async () => ({
     items: await db.items.count(),
@@ -58,6 +59,20 @@ export default function Settings() {
     run(async () => {
       const snap = await importZip(file)
       return `Importadas ${snap.items.length} prendas, ${snap.outfits.length} outfits.`
+    })
+  }
+
+  const showPcBackups = () => run(async () => {
+    const list = await listBackups()
+    setPcBackups(list)
+    return list.length ? '' : 'Todavía no hay copias en el PC.'
+  })
+  const onRestorePc = (b: PcBackup) => {
+    if (!confirm(`Restaurar la copia del ${when(b)} (${b.items ?? '?'} prendas) reemplaza TODOS los datos actuales. ¿Continuar?`)) return
+    run(async () => {
+      const snap = await restoreFromPc(b.name)
+      setPcBackups(null)
+      return `Restauradas ${snap.items.length} prendas, ${snap.outfits.length} outfits y ${snap.wearlogs.length} días.`
     })
   }
 
@@ -171,9 +186,29 @@ export default function Settings() {
             Importar .zip
           </button>
         </div>
+        <button className={`${btnSecondary} w-full`} disabled={busy || !pc.reachable} onClick={showPcBackups}>
+          Restaurar desde el PC{!pc.reachable ? ' (PC no conectado)' : ''}
+        </button>
+        {pcBackups && pcBackups.length > 0 && (
+          <ul className="divide-y divide-stone-200 rounded-xl border border-stone-200">
+            {pcBackups.map((b) => (
+              <li key={b.name} className="flex items-center gap-3 p-2.5 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{when(b)}</div>
+                  <div className="text-xs text-stone-500">
+                    {b.unreadable ? 'Copia dañada' : `${b.items} prendas · ${b.outfits} outfits · ${b.wearlogs} días`} · {mb(b.bytes)}
+                  </div>
+                </div>
+                {!b.unreadable && <button className="font-medium underline" disabled={busy} onClick={() => onRestorePc(b)}>Restaurar</button>}
+              </li>
+            ))}
+          </ul>
+        )}
         <input ref={fileInput} type="file" accept=".zip,application/zip" hidden onChange={(e) => { onImport(e.target.files?.[0]); e.target.value = '' }} />
         {msg && <div className="text-sm text-stone-600">{msg}</div>}
       </section>
     </div>
   )
 }
+
+const when = (b: PcBackup) => new Date(b.exported_at ?? b.saved_at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })

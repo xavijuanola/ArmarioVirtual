@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
+import { fetchBackup } from './processor'
 import { db, type Item, type Outfit, type WearLog } from './db'
 import { getPrefs, setPrefs, type Prefs } from './prefs'
 
@@ -107,6 +108,13 @@ export async function exportZip(): Promise<void> {
 
 export async function importZip(file: File): Promise<Snapshot> {
   const snap = zipToSnapshot(new Uint8Array(await file.arrayBuffer()))
+  await restoreSnapshot(snap)
+  return snap
+}
+
+/** Replace all local data with one of this person's backups stored on the PC. */
+export async function restoreFromPc(name: string): Promise<Snapshot> {
+  const snap = zipToSnapshot(await fetchBackup(name))
   await restoreSnapshot(snap)
   return snap
 }

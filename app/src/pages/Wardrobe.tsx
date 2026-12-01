@@ -103,6 +103,7 @@ export default function Wardrobe() {
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 p-8 text-center text-sm text-stone-500">
           Tu armario está vacío. <Link to="/add" className="font-medium text-stone-900 underline">Añade tu primera prenda</Link>.
+          <div className="mt-2">¿Ya tenías prendas? Recupéralas en <Link to="/settings" className="font-medium text-stone-900 underline">Ajustes → Restaurar desde el PC</Link>.</div>
         </div>
       ) : (
         <>

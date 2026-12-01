@@ -85,3 +85,37 @@ test('photo waits in the queue while the PC is off, then is processed and review
   expect(item).toMatchObject({ n: 1, type: 'image/webp', edited: [] })
   expect(item.colors[0].name).toBe('navy')
 })
+
+test('a phone that lost its data restores the backup stored on the PC', async ({ page }) => {
+  if (!proc) await startProcessor()
+  page.on('dialog', (d) => d.accept())
+  await page.goto('/')
+  const idb = (op: 'seed' | 'wipe' | 'count') => page.evaluate(async (op) => {
+    const db: IDBDatabase = await new Promise((r) => { const q = indexedDB.open('armario'); q.onsuccess = () => r(q.result) })
+    const store = db.transaction('items', op === 'count' ? 'readonly' : 'readwrite').objectStore('items')
+    const img = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' })
+    const q: IDBRequest = op === 'count' ? store.count() : op === 'wipe' ? store.clear() : store.put({
+      id: '00000000-0000-4000-8000-0000000000b1', images: { cutout: img, thumbnail: img }, category: 'top', subcategory: 'shirt',
+      colors: [], pattern: 'solid', formality: 3, seasons: [], warmth: 2, style_scores: {}, confidences: {},
+      user_edited_fields: [], notes: '', times_worn: 0, last_worn: null, created_at: new Date().toISOString(),
+    })
+    return new Promise<number>((r) => { q.onsuccess = () => r(op === 'count' ? q.result : 0) })
+  }, op)
+  await idb('seed')
+
+  // Connecting pushes the first automatic backup.
+  await page.goto('/#/settings')
+  await page.reload()
+  await page.getByPlaceholder(/ts\.net/).fill(PROCESSOR_URL)
+  await page.locator('input[type=password]').fill(TOKEN)
+  await page.getByRole('button', { name: 'Guardar y comprobar' }).click()
+  await expect(page.getByText(/Última: /)).toBeVisible({ timeout: 30_000 })
+
+  await idb('wipe')
+  await page.reload()
+  await page.getByRole('button', { name: 'Restaurar desde el PC' }).click()
+  await expect(page.getByText('1 prendas · 0 outfits · 0 días')).toBeVisible()
+  await page.getByRole('button', { name: 'Restaurar', exact: true }).click()
+  await expect(page.getByText('Restauradas 1 prendas, 0 outfits y 0 días.')).toBeVisible()
+  expect(await idb('count')).toBe(1)
+})

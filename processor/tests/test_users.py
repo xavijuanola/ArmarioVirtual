@@ -24,6 +24,29 @@ def test_per_user_tokens_and_backups(tmp_path, fake_models):
     assert c.post("/backup", files={"snapshot": ("b.zip", zip_bytes(), "application/zip")}).status_code == 401
 
 
+def test_each_user_lists_and_downloads_only_their_backups(tmp_path, fake_models):
+    import io
+    import zipfile
+
+    users = Users(tmp_path / "users.json")
+    ana, bea = {"X-Armario-Token": users.add("ana")}, {"X-Armario-Token": users.add("bea")}
+    c = TestClient(create_app(Settings(_env_file=None, data_dir=tmp_path), fake_models))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("data.json", json.dumps({"exported_at": "2026-12-01T10:00:00Z", "items": [{}, {}], "outfits": [{}], "wearlogs": []}))
+    name = c.post("/backup", headers=ana, files={"snapshot": ("b.zip", buf.getvalue(), "application/zip")}).json()["saved"]
+
+    listed = c.get("/backups", headers=ana).json()["backups"]
+    assert [(b["name"], b["items"], b["outfits"], b["wearlogs"]) for b in listed] == [(name, 2, 1, 0)]
+    assert c.get("/backups", headers=bea).json()["backups"] == []
+    r = c.get(f"/backups/{name}", headers=ana)
+    assert r.status_code == 200 and r.content == buf.getvalue()
+    assert c.get(f"/backups/{name}", headers=bea).status_code == 404  # not bea's
+    assert c.get("/backups/..%2Fusers.json", headers=ana).status_code == 404
+    assert c.get("/backups/users.json", headers=ana).status_code == 404
+    assert c.get("/backups").status_code == 401
+
+
 def test_users_file_changes_apply_without_restart(tmp_path, fake_models):
     users = Users(tmp_path / "users.json")
     users.add("ana")

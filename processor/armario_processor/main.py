@@ -1,5 +1,7 @@
 import json
 import logging
+import re
+import zipfile
 import threading
 import time
 import uuid
@@ -7,6 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import UnidentifiedImageError
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
@@ -21,6 +24,20 @@ from .users import Users
 
 log = logging.getLogger("armario")
 TOKEN_HEADER = "X-Armario-Token"
+BACKUP_NAME = re.compile(r"^armario-[0-9-]+\.zip$")
+
+
+def backup_summary(path) -> dict:
+    """Name, size, date and how many items/outfits/wear days a stored backup holds (read from its data.json)."""
+    info = {"name": path.name, "bytes": path.stat().st_size, "saved_at": datetime.fromtimestamp(path.stat().st_mtime).isoformat()}
+    try:
+        with zipfile.ZipFile(path) as z:
+            data = json.loads(z.read("data.json"))
+        info |= {"exported_at": data.get("exported_at"), "items": len(data.get("items", [])),
+                 "outfits": len(data.get("outfits", [])), "wearlogs": len(data.get("wearlogs", []))}
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        info["unreadable"] = True
+    return info
 
 
 class Style(BaseModel):
@@ -184,6 +201,21 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         for old in files[: -settings.max_backups]:
             old.unlink()
         return {"saved": name, "kept": min(len(files), settings.max_backups), "bytes": len(data)}
+
+    @app.get("/backups")
+    def list_backups(user: str = Depends(require_token)):
+        """The calling user's stored backups, newest first."""
+        folder = backups_dir / user
+        files = sorted(folder.glob("armario-*.zip"), reverse=True) if folder.is_dir() else []
+        return {"backups": [backup_summary(f) for f in files]}
+
+    @app.get("/backups/{name}")
+    def get_backup(name: str, user: str = Depends(require_token)):
+        """Download one of the calling user's backups (only their own folder, only backup file names)."""
+        path = backups_dir / user / name
+        if not BACKUP_NAME.match(name) or not path.is_file():
+            raise HTTPException(404, "backup not found")
+        return FileResponse(path, media_type="application/zip", filename=name)
 
     return app
 

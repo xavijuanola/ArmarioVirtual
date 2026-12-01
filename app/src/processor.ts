@@ -184,6 +184,27 @@ export async function pushBackup(zip: Uint8Array) {
   return (await call('/backup', { method: 'POST', body: form }, 120_000)).json()
 }
 
+export interface PcBackup {
+  name: string
+  bytes: number
+  saved_at: string
+  exported_at?: string
+  items?: number
+  outfits?: number
+  wearlogs?: number
+  unreadable?: boolean
+}
+
+/** This person's backups stored on the PC, newest first. */
+export async function listBackups(): Promise<PcBackup[]> {
+  return (await (await call('/backups', { method: 'GET' }, HEALTH_TIMEOUT_MS * 2)).json()).backups
+}
+
+export async function fetchBackup(name: string): Promise<Uint8Array> {
+  const res = await call(`/backups/${encodeURIComponent(name)}`, { method: 'GET' }, 300_000)
+  return new Uint8Array(await res.arrayBuffer())
+}
+
 export interface IdentifyResponse {
   regions: {
     region: string
