@@ -6,7 +6,7 @@ import OutfitCanvas from '../components/OutfitCanvas'
 import ScoreCard from '../components/ScoreCard'
 import StyleChips from '../components/StyleChips'
 import { BlobImage, btnPrimary, Field } from '../components/ui'
-import { db, newId, type Item } from '../db'
+import { activeItems, db, newId, type Item } from '../db'
 import { itemAllowed, slotOf } from '../engine/rules'
 import { scoreOutfit } from '../engine/score'
 import { styleByName, type Slot } from '../engine/styles'
@@ -25,7 +25,7 @@ const SLOTS: { slot: Slot; label: string; optional?: boolean }[] = [
 export default function Builder() {
   const { styles } = usePrefs()
   const navigate = useNavigate()
-  const items = useLiveQuery(() => db.items.toArray(), [])
+  const items = useLiveQuery(() => activeItems(), [])
   const [sel, setSel] = useState<Partial<Record<Slot, string>>>({})
   const [active, setActive] = useState<Slot>('top')
   const [styleName, setStyleName] = useState('casual')

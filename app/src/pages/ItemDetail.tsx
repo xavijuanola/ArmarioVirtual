@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ItemForm from '../components/ItemForm'
+import StatusPanel from '../components/StatusPanel'
 import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
 import { db, EDITABLE_FIELDS, FROM_PHOTO_NOTE, mergeItems, setLaundry, todayISO, type Item, type ItemAttributes } from '../db'
 import { inLaundry } from '../engine/availability'
@@ -92,12 +93,30 @@ export default function ItemDetail() {
         Puesta {item.times_worn} {item.times_worn === 1 ? 'vez' : 'veces'}
         {item.last_worn && ` · última: ${item.last_worn}`} · añadida {item.created_at.slice(0, 10)}
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      {!item.status && <div className="grid grid-cols-2 gap-3">
         <button className={btnPrimary} onClick={() => navigate(`/?lock=${item.id}`)}>Outfits con esta prenda</button>
         {inLaundry(item, todayISO(), laundryDays)
           ? <button className={`${btnSecondary} bg-sky-50`} onClick={() => setLaundry(item.id, false)}>Ya está limpia</button>
           : <button className={btnSecondary} onClick={() => setLaundry(item.id, true)}>Para lavar</button>}
-      </div>
+      </div>}
+      <StatusPanel item={item} />
+      <label className="flex items-center gap-3 text-sm">
+        <span className="text-stone-500">Me costó</span>
+        <input
+          key={item.price ?? 'none'}
+          inputMode="decimal"
+          aria-label="Precio de compra"
+          className="w-24 rounded-full border border-stone-300 bg-white px-3 py-1.5"
+          defaultValue={item.price ?? ''}
+          placeholder="€"
+          onBlur={(e) => {
+            const v = e.target.value.trim().replace(',', '.')
+            const n = v ? Number(v) : null
+            if (n === null || (Number.isFinite(n) && n >= 0)) void db.items.update(item.id, { price: n })
+          }}
+        />
+        {item.price != null && item.times_worn > 0 && <span className="text-stone-500">{(item.price / item.times_worn).toLocaleString('es-ES', { maximumFractionDigits: 2 })} € por puesta</span>}
+      </label>
       <div className="space-y-2">
         <button className="text-sm underline" onClick={() => { setMerging(!merging); setMergeWith(undefined) }}>
           {merging ? 'Cancelar fusión' : '¿La tienes repetida? Fusionar con otra prenda…'}

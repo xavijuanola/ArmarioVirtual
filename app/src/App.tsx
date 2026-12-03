@@ -12,6 +12,7 @@ import Review from './pages/Review'
 import Outfits from './pages/Outfits'
 import History from './pages/History'
 import WearReview from './pages/WearReview'
+import WardrobeReview from './pages/WardrobeReview'
 import { enqueueWear } from './queue'
 
 const ICON = {
@@ -57,6 +58,7 @@ function Shell() {
           <Route path="/wear/:id" element={<WearReview />} />
           <Route path="/review/:id" element={<Review />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/repaso" element={<WardrobeReview />} />
         </Routes>
       </main>
 

@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { BlobImage, Field, btnPrimary, btnSecondary, PageTitle } from '../components/ui'
-import { db, itemFromPhoto, logWear, todayISO, type Item } from '../db'
+import { activeItems, db, itemFromPhoto, logWear, todayISO, type Item } from '../db'
 import { preselected } from '../processor'
 import { CATEGORIES, subcategoryLabel, type Category } from '../taxonomy'
 
@@ -15,7 +15,7 @@ export default function WearReview() {
   const { id } = useParams()
   const navigate = useNavigate()
   const entry = useLiveQuery(async () => (await db.queue.get(id!)) ?? null, [id])
-  const items = useLiveQuery(() => db.items.toArray(), [])
+  const items = useLiveQuery(() => activeItems(), [])
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items])
   const [picked, setPicked] = useState<string[] | null>(null)
   const [date, setDate] = useState(todayISO())

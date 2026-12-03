@@ -19,3 +19,15 @@ export function forgotten<T extends Dated>(items: T[], today: string, days = ENG
     .filter((i) => !inLaundry(i, today, laundryDays) && idleDays(i, today) >= days)
     .sort((a, b) => idleDays(b, today) - idleDays(a, today))
 }
+
+/**
+ * Order for "Repasar armario": the longest unworn first, skipping items answered recently
+ * (answers: item id -> kind of answer + date; skipDays: how long each kind of answer keeps the item out).
+ */
+export function reviewOrder<T extends Dated & { id: string }, A extends string>(
+  items: T[], answers: Record<string, { a: A; d: string }>, today: string, skipDays: Record<A, number>,
+): T[] {
+  return items
+    .filter((i) => { const r = answers[i.id]; return !r || daysBetween(r.d, today) >= (skipDays[r.a] ?? 0) })
+    .sort((a, b) => idleDays(b, today) - idleDays(a, today))
+}

@@ -30,7 +30,21 @@ export interface Item {
   last_worn: string | null // ISO date
   created_at: string // ISO datetime
   laundry_since?: string | null // YYYY-MM-DD the item went to the wash; null/absent = available
+  price?: number | null // what it cost (€), for cost per wear
+  status?: ItemStatus | null // null/absent = in the wardrobe
 }
+
+/** An item out of the wardrobe: for sale (Vinted), sold, or given away / thrown out. Restorable. */
+export interface ItemStatus {
+  state: 'selling' | 'sold' | 'gone'
+  since: string // YYYY-MM-DD it left the wardrobe (put on sale, or given away)
+  asking?: number | null // € asked on Vinted
+  sold_price?: number | null // € it sold for
+  sold_on?: string // YYYY-MM-DD
+}
+
+/** In the wardrobe: shown, suggested, matched in mirror photos. */
+export const isActive = (i: Pick<Item, 'status'>) => !i.status
 
 export interface Outfit {
   id: string
@@ -220,4 +234,12 @@ export async function mergeItems(survivorId: string, otherId: string) {
     await db.items.put({ ...mergedItem(survivor, other), times_worn: dates.length, last_worn: dates.at(-1) ?? null })
     await db.items.delete(otherId)
   })
+}
+
+/** Every item still in the wardrobe (not for sale, sold or given away). */
+export const activeItems = () => db.items.filter(isActive).toArray()
+
+/** Put an item on sale, mark it sold or given away, or (null) bring it back to the wardrobe. */
+export async function setStatus(id: string, status: ItemStatus | null) {
+  await db.items.update(id, { status, ...(status && { laundry_since: null }) })
 }

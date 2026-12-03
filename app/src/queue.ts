@@ -1,7 +1,7 @@
 // Upload queue: photos wait in IndexedDB until the PC processor is reachable.
 // Health check on app open (and when it comes back to the foreground) and every 60 s while photos are pending.
 import { useSyncExternalStore } from 'react'
-import { db, newId } from './db'
+import { activeItems, db, newId } from './db'
 import { getPrefs, styleTexts } from './prefs'
 import { syncWithPc } from './sync'
 import { resizeImage } from './images'
@@ -88,11 +88,11 @@ async function drain() {
     setStatus({ busy: true, message: 'Procesando…' })
     try {
       if (entry.kind === 'wear') {
-        const items = (await db.items.toArray()).map((i) => ({ id: i.id, category: i.category }))
+        const items = (await activeItems()).map((i) => ({ id: i.id, category: i.category }))
         await db.queue.update(entry.id, { status: 'review', wear: await identifyPhoto(entry.photo, items, styleTexts(getPrefs().styles)) })
       } else {
         const styles = styleTexts(getPrefs().styles)
-        const items = (await db.items.toArray()).map((i) => ({ id: i.id, category: i.category }))
+        const items = (await activeItems()).map((i) => ({ id: i.id, category: i.category }))
         const result = await processPhoto(entry.id, entry.photo, styles, items)
         await db.queue.update(entry.id, { status: 'review', result })
       }

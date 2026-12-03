@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ItemForm, { emptyAttributes } from '../components/ItemForm'
 import { BlobImage, btnPrimary, btnSecondary, PageTitle } from '../components/ui'
-import { db, EDITABLE_FIELDS, mergeItems, type ItemAttributes, type QueueEntry } from '../db'
+import { activeItems, db, EDITABLE_FIELDS, mergeItems, type ItemAttributes, type QueueEntry } from '../db'
 import { resizeImage } from '../images'
 import { editedFields, likelyDuplicates } from '../processor'
 import { CATEGORIES, PATTERNS, subcategoryLabel } from '../taxonomy'
@@ -24,7 +24,7 @@ export default function Review() {
   const [attrs, setAttrs] = useState<ItemAttributes>(emptyAttributes)
   const [loadedId, setLoadedId] = useState<string>()
   const [saving, setSaving] = useState(false)
-  const items = useLiveQuery(() => db.items.toArray(), [])
+  const items = useLiveQuery(() => activeItems(), [])
 
   useEffect(() => {
     if (entry && entry.id !== loadedId) {

@@ -5,7 +5,7 @@ import OutfitCanvas from '../components/OutfitCanvas'
 import SwipeCard, { type SwipeDir, type SwipeHandle } from '../components/SwipeCard'
 import { BlobImage, Chip, Sheet, SettingsLink, btnPrimary } from '../components/ui'
 import Welcome from '../components/Welcome'
-import { db, logWear, newId, todayISO, type Item } from '../db'
+import { activeItems, db, logWear, newId, todayISO, type Item } from '../db'
 import { forgotten, idleDays, inLaundry } from '../engine/availability'
 import { generate, signature, type GenerateOptions, type GeneratedOutfit } from '../engine/generate'
 import { trainPreference, type Feedback } from '../engine/preference'
@@ -27,7 +27,7 @@ type Card = GeneratedOutfit & { llm?: boolean; forgottenId?: string }
 
 /** Main screen: endless deck of generated outfits. Swipe right = like (saved), left = dislike. */
 export default function ForYou() {
-  const items = useLiveQuery(() => db.items.toArray(), [])
+  const items = useLiveQuery(() => activeItems(), [])
   const rated = useLiveQuery(() => db.outfits.toArray(), [])
   const wearlogs = useLiveQuery(() => db.wearlogs.toArray(), [])
   const { styles, recencyDays, laundryDays, forgottenDays } = usePrefs()

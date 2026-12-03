@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import ScoreCard from '../components/ScoreCard'
 import StyleChips from '../components/StyleChips'
 import { BlobImage, Chip } from '../components/ui'
-import { db } from '../db'
+import { db, isActive } from '../db'
 import { scoreOutfit } from '../engine/score'
 import { styleByName } from '../engine/styles'
 import { CATEGORIES, subcategoryLabel, type Category } from '../taxonomy'
@@ -12,7 +12,7 @@ import { CATEGORIES, subcategoryLabel, type Category } from '../taxonomy'
 /** "¿Combina?": pick 2+ items (optionally a style) and get a score + explanation. Fully offline. */
 export default function Match() {
   const { styles } = usePrefs()
-  const items = useLiveQuery(() => db.items.orderBy('created_at').reverse().toArray(), [])
+  const items = useLiveQuery(async () => (await db.items.orderBy('created_at').reverse().toArray()).filter(isActive), [])
   const [picked, setPicked] = useState<string[]>([])
   const [styleName, setStyleName] = useState('')
   const [category, setCategory] = useState<Category | ''>('')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forgotten, idleDays, inLaundry } from './availability'
+import { forgotten, idleDays, inLaundry, reviewOrder } from './availability'
 
 const item = (id: string, o: { laundry_since?: string | null; last_worn?: string | null; created_at?: string }) =>
   ({ id, laundry_since: o.laundry_since ?? null, last_worn: o.last_worn ?? null, created_at: o.created_at ?? '2026-01-01T09:00:00.000Z' })
@@ -26,5 +26,21 @@ describe('forgotten', () => {
     ]
     expect(forgotten(items, today, 45).map((i) => i.id)).toEqual(['never', 'old'])
     expect(idleDays(items[1], today)).toBe(91)
+  })
+})
+
+describe('reviewOrder', () => {
+  it('puts the longest unworn first and skips items answered recently', () => {
+    const today = '2026-12-01'
+    const items = [
+      item('worn', { last_worn: '2026-11-28' }),
+      item('never', { created_at: '2026-03-01T10:00:00Z' }),
+      item('old', { last_worn: '2026-06-01' }),
+      item('kept', { last_worn: '2026-01-01' }),
+      item('unsure', { last_worn: '2026-02-01' }),
+    ]
+    const answers = { kept: { a: 'keep' as const, d: '2026-11-01' }, unsure: { a: 'unsure' as const, d: '2026-11-01' } }
+    const order = reviewOrder(items, answers, today, { keep: 90, unsure: 21 }).map((i) => i.id)
+    expect(order).toEqual(['unsure', 'never', 'old', 'worn'])
   })
 })
