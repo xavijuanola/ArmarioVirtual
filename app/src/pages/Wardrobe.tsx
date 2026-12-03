@@ -27,7 +27,7 @@ function searchText(it: Item): string {
 }
 
 // Screens about the wardrobe as a whole.
-const TOOLS: [string, string][] = [['/repaso', 'Repasar armario']]
+const TOOLS: [string, string][] = [['/stats', 'Estadísticas'], ['/huecos', 'Qué me falta'], ['/repaso', 'Repasar armario']]
 
 function tileLabel(st: ItemStatus, today: string): string {
   const eur = (n?: number | null) => (n == null ? '' : `${n.toLocaleString('es-ES', { maximumFractionDigits: 2 })} €`)

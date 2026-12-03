@@ -37,6 +37,8 @@ export const ENGINE = {
   recency: { days: 7 },
   laundry: { days: 4 }, // an item marked "para lavar" comes back by itself after this many days
   forgotten: { days: 45 }, // not worn (or, if never worn, not added) for this long
+  /** "Qué me falta": count outfits up to countCap; candidate pieces are tried in these neutral colors. */
+  gaps: { countCap: 200, colors: ['black', 'white', 'navy', 'grey', 'beige', 'brown'] },
   generator: { beamWidth: 80, mixedBeamWidth: 24, maxPerItem: 12, count: 5, maxShared: 2 },
   preference: { minFeedback: 20, l2: 0.05, epochs: 300, learningRate: 0.3 },
 }
