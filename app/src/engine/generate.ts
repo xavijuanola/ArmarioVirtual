@@ -1,6 +1,7 @@
 // Outfit generation: beam search over slots, hard rules prune, score ranks, diversity picks.
 import { ENGINE } from './config'
 import { explain } from './explain'
+import { tweakPenalty, type Tweaks } from './feedback'
 import { itemAllowed, outfitViolations, seasonForTemperature, slotOf, type EngineItem } from './rules'
 import { lastWornMap, normalizedStyleScores, scoreOutfit, type OutfitScore, type WearEntry } from './score'
 import type { Slot, StyleDef } from './styles'
@@ -21,12 +22,15 @@ export interface GenerateOptions {
   /** Outfit signatures not to propose again (already liked/disliked or already shown). */
   exclude?: Set<string>
   count?: number
+  /** Nudges from "¿por qué no?" reasons: lower the ranking of matching outfits (not their score). */
+  tweaks?: Tweaks
 }
 
 export interface GeneratedOutfit {
   item_ids: string[]
   style: string
   result: OutfitScore
+  rank: number // score minus tweak penalties: what outfits are sorted by
   explanation: string
   signature: string
 }
@@ -126,7 +130,8 @@ function generateForStyle(wardrobe: EngineItem[], style: StyleDef, o: GenerateOp
         const items = [...st.items, c]
         if (outfitViolations(items, { style, temperature: o.temperature }).length) continue
         const result = scoreOutfit(items, ctx)
-        next.push({ items, result, key: result.score + (hasColor(items) ? COLOR_BONUS : 0) })
+        const rank = result.score - (o.tweaks ? tweakPenalty(items, style, o.tweaks) : 0)
+        next.push({ items, result, key: rank + (hasColor(items) ? COLOR_BONUS : 0) })
       }
     }
     next.sort((a, b) => b.key - a.key)
@@ -141,7 +146,8 @@ function generateForStyle(wardrobe: EngineItem[], style: StyleDef, o: GenerateOp
     .filter((st) => !outfitViolations(st.items, { style, temperature: o.temperature, complete: true }).length)
     .map((st) => {
       const ids = st.items.map((i) => i.id)
-      return { item_ids: ids, style: style.name, result: st.result, explanation: explain(st.result, style), signature: signature(ids) }
+      const rank = st.result.score - (o.tweaks ? tweakPenalty(st.items, style, o.tweaks) : 0)
+      return { item_ids: ids, style: style.name, result: st.result, rank, explanation: explain(st.result, style), signature: signature(ids) }
     })
 }
 
@@ -150,7 +156,7 @@ export function generate(wardrobe: EngineItem[], o: GenerateOptions): GenerateRe
   const notes: string[] = []
   const lastWorn = lastWornMap(o.wearLog ?? [])
   const all = o.styles.flatMap((s) => generateForStyle(wardrobe, s, o, lastWorn, notes))
-  all.sort((a, b) => b.result.score - a.result.score)
+  all.sort((a, b) => b.rank - a.rank)
 
   const count = o.count ?? ENGINE.generator.count
   const picked: GeneratedOutfit[] = []

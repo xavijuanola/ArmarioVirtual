@@ -4,7 +4,7 @@ import { colorHarmony } from './color'
 import { ENGINE } from './config'
 import { slotOf, type EngineItem } from './rules'
 
-export interface Feedback { items: EngineItem[]; style: string; liked: boolean }
+export interface Feedback { items: EngineItem[]; style: string; liked: boolean; weight?: number } // weight: e.g. 2 when the user said why
 export interface PreferenceModel { predict: (items: EngineItem[], style: string) => number; n: number }
 
 const BUCKETS = 32
@@ -60,6 +60,8 @@ export function trainPreference(feedback: Feedback[], styleNames: string[]): Pre
   if (feedback.length < minFeedback || feedback.every((f) => f.liked) || feedback.every((f) => !f.liked)) return undefined
   const X = feedback.map((f) => features(f.items, f.style, styleNames))
   const y = feedback.map((f) => (f.liked ? 1 : 0))
+  const sw = feedback.map((f) => f.weight ?? 1)
+  const swSum = sw.reduce((a, b) => a + b, 0)
   const d = X[0].length
   const mean = Array.from({ length: d }, (_, k) => X.reduce((s, x) => s + x[k], 0) / X.length)
   const std = Array.from({ length: d }, (_, k) => Math.sqrt(X.reduce((s, x) => s + (x[k] - mean[k]) ** 2, 0) / X.length) || 1)
@@ -70,12 +72,12 @@ export function trainPreference(feedback: Feedback[], styleNames: string[]): Pre
     const gw = new Array(d).fill(0)
     let gb = 0
     for (let i = 0; i < Z.length; i++) {
-      const err = sigmoid(Z[i].reduce((s, v, k) => s + v * w[k], b)) - y[i]
+      const err = sw[i] * (sigmoid(Z[i].reduce((s, v, k) => s + v * w[k], b)) - y[i])
       for (let k = 0; k < d; k++) gw[k] += err * Z[i][k]
       gb += err
     }
-    for (let k = 0; k < d; k++) w[k] -= learningRate * (gw[k] / Z.length + l2 * w[k])
-    b -= learningRate * (gb / Z.length)
+    for (let k = 0; k < d; k++) w[k] -= learningRate * (gw[k] / swSum + l2 * w[k])
+    b -= learningRate * (gb / swSum)
   }
   return {
     n: feedback.length,

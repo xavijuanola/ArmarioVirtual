@@ -24,3 +24,18 @@ test('stats and gap report', async ({ page }) => {
   await expect(page.getByText(/Lo que más te sumaría: .* \+\d+ conjuntos/).first()).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('"¿por qué no?" stores the reason of a dislike', async ({ page }) => {
+  await page.goto('/')
+  await seedItems(page, BASIC)
+  await page.reload()
+  await page.getByRole('button', { name: 'No me gusta' }).click()
+  await page.getByRole('button', { name: 'Una prenda' }).click()
+  await page.getByRole('button', { name: 'Zapatillas' }).click()
+  await expect(page.getByText('Apuntado. Lo tendré en cuenta en las próximas.')).toBeVisible()
+  const saved = await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((res) => { const q = indexedDB.open('armario'); q.onsuccess = () => res(q.result) })
+    return new Promise<{ rating: number; reason: string; reason_item: string }[]>((r) => { const q = db.transaction('outfits').objectStore('outfits').getAll(); q.onsuccess = () => r(q.result) })
+  })
+  expect(saved).toEqual([expect.objectContaining({ rating: -1, reason: 'item', reason_item: itemId('a4') })])
+})

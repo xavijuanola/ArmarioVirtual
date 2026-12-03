@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { DislikeReason } from './engine/feedback'
 import type { Category, Pattern, Season } from './taxonomy'
 
 export interface ItemColor {
@@ -57,6 +58,8 @@ export interface Outfit {
   rating: -1 | 0 | 1
   explanation: string
   created_at: string
+  reason?: DislikeReason // why it was disliked ("¿por qué no?"), optional
+  reason_item?: string // reason 'item': the garment the user did not want
 }
 
 export interface WearLog {

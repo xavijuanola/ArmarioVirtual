@@ -8,6 +8,7 @@ import Welcome from '../components/Welcome'
 import { activeItems, db, logWear, newId, todayISO, type Item } from '../db'
 import { forgotten, idleDays, inLaundry } from '../engine/availability'
 import { generate, signature, type GenerateOptions, type GeneratedOutfit } from '../engine/generate'
+import { learnTweaks, REASONS, type DislikeReason } from '../engine/feedback'
 import { trainPreference, type Feedback } from '../engine/preference'
 import { styleByName } from '../engine/styles'
 import { usePrefs } from '../prefs'
@@ -57,10 +58,15 @@ export default function ForYou() {
     if (!rated) return undefined
     const fb: Feedback[] = rated
       .filter((o) => o.rating !== 0)
-      .map((o) => ({ items: o.item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i), style: o.style, liked: o.rating === 1 }))
+      .map((o) => ({ items: o.item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i), style: o.style, liked: o.rating === 1, weight: o.reason === 'colors' ? 2 : 1 }))
       .filter((f) => f.items.length >= 2)
     return trainPreference(fb, styles.map((s) => s.name))
   }, [rated, byId, styles])
+
+  // "¿Por qué no?" answers: avoid a garment, more/less formal, warmer/cooler.
+  const tweaks = useMemo(() => (rated ? learnTweaks(rated, todayISO()) : undefined), [rated])
+  const [why, setWhy] = useState<{ id: string; items: string[]; pick?: boolean } | null>(null)
+  const [noted, setNoted] = useState(false)
 
   const chosenStyles = useMemo(() => {
     const s = styleByName(styles, styleName)
@@ -84,6 +90,7 @@ export default function ForYou() {
       preference: model ? (its, st) => model.predict(its, st) : undefined,
       exclude,
       count: BATCH,
+      tweaks,
     }
     const r = generate(available, opts)
     const batch: Card[] = [...r.outfits]
@@ -106,7 +113,7 @@ export default function ForYou() {
     setNotes(r.notes)
     if (!batch.length) setExhausted(true)
     setDeck((d) => [...d, ...batch])
-  }, [items, rated, wearlogs, chosenStyles, temperature, locked, colors, recencyDays, model, laundryDays, forgottenDays])
+  }, [items, rated, wearlogs, chosenStyles, temperature, locked, colors, recencyDays, model, tweaks, laundryDays, forgottenDays])
 
   // Better explanations from the PC's LLM for the next cards, as soon as the PC is reachable.
   const asked = useRef(new Set<string>())
@@ -155,8 +162,11 @@ export default function ForYou() {
   const decide = async (o: GeneratedOutfit, dir: SwipeDir, wear = false) => {
     setDeck((d) => d.filter((x) => x.signature !== o.signature))
     const style = styleByName(styles, o.style)
+    const id = newId()
+    setWhy(dir === -1 && !wear ? { id, items: o.item_ids } : null)
+    setNoted(false)
     await db.outfits.add({
-      id: newId(),
+      id,
       item_ids: o.item_ids,
       name: `${style?.label ?? o.style} · ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`,
       style: o.style,
@@ -168,6 +178,13 @@ export default function ForYou() {
       created_at: new Date().toISOString(),
     })
     if (wear) await logWear(o.item_ids)
+  }
+  const giveReason = async (reason: DislikeReason, item?: string) => {
+    if (!why) return
+    if (reason === 'item' && !item) return setWhy({ ...why, pick: true })
+    await db.outfits.update(why.id, { reason, ...(item && { reason_item: item }) })
+    setWhy(null)
+    setNoted(true)
   }
   const toggleLock = (id: string) => {
     const next = locked.includes(id) ? locked.filter((x) => x !== id) : [...locked, id]
@@ -308,9 +325,30 @@ export default function ForYou() {
               <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>
             </button>
           </div>
-          <p className="mt-3 text-center text-xs text-stone-400">
-            {model ? `Aprendiendo de ${model.n} valoraciones` : `Valora ${Math.max(0, 20 - feedbackCount)} más y aprenderé tus gustos`}
-          </p>
+          {why ? (
+            <div className="mt-3 space-y-2 text-center">
+              <div className="text-xs text-stone-500">{why.pick ? '¿Cuál no te gusta?' : '¿Por qué no? (opcional)'}</div>
+              {why.pick ? (
+                <div className="flex justify-center gap-2">
+                  {why.items.map((id) => byId.get(id)).filter((i): i is Item => !!i).map((i) => (
+                    <button key={i.id} aria-label={subcategoryLabel(i.category, i.subcategory)} onClick={() => giveReason('item', i.id)} className="h-12 w-12 rounded-xl bg-white p-1">
+                      <BlobImage blob={i.images.thumbnail} className="h-full w-full object-contain" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {REASONS.map(([r, label]) => (
+                    <button key={r} onClick={() => giveReason(r)} className="rounded-full border border-stone-300 px-3 py-1 text-xs text-stone-600">{label}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="mt-3 text-center text-xs text-stone-400">
+              {noted ? 'Apuntado. Lo tendré en cuenta en las próximas.' : model ? `Aprendiendo de ${model.n} valoraciones` : `Valora ${Math.max(0, 20 - feedbackCount)} más y aprenderé tus gustos`}
+            </p>
+          )}
         </div>
       ) : (
         <div className="space-y-2 rounded-2xl bg-white p-6 text-center text-sm text-stone-600">
