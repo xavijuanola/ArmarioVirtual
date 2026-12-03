@@ -21,7 +21,7 @@ test('stats and gap report', async ({ page }) => {
   await page.goto('/#/huecos')
   await expect(page.getByRole('heading', { name: 'Casual' })).toBeVisible()
   // The seeded wardrobe has a single pair of shoes: more shoes or tops are what add outfits.
-  await expect(page.getByText(/Lo que más te sumaría: .* \+\d+ conjuntos/).first()).toBeVisible()
+  await expect(page.getByText(/Lo que más te sumaría: .* \+\d+ conjuntos?/).first()).toBeVisible()
   expect(errors).toEqual([])
 })
 

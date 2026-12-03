@@ -71,7 +71,7 @@ export default function WardrobeReview() {
         <>
           <p className="text-sm text-stone-500">Quedan {remaining}. Primero las que menos te pones.</p>
           <div className="animate-settle rounded-[2rem] bg-white p-4" key={item.id}>
-            <BlobImage blob={item.images.cutout} className="mx-auto max-h-[min(50dvh,24rem)] w-full object-contain" alt={item.subcategory} />
+            <BlobImage blob={item.images.cutout} className="mx-auto max-h-[min(36dvh,22rem)] w-full object-contain" alt={item.subcategory} />
             <h2 className="mt-3 font-display text-3xl">{subcategoryLabel(item.category, item.subcategory)}</h2>
             <dl className="mt-2 grid grid-cols-2 gap-y-1 text-sm">
               <dt className="text-stone-500">La añadiste</dt><dd>{fmt(item.created_at)}</dd>

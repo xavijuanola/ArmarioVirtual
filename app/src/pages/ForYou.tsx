@@ -337,9 +337,9 @@ export default function ForYou() {
                   ))}
                 </div>
               ) : (
-                <div className="flex flex-wrap justify-center gap-1.5">
+                <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5">
                   {REASONS.map(([r, label]) => (
-                    <button key={r} onClick={() => giveReason(r)} className="rounded-full border border-stone-300 px-3 py-1 text-xs text-stone-600">{label}</button>
+                    <button key={r} onClick={() => giveReason(r)} className="shrink-0 rounded-full border border-stone-300 px-3 py-1 text-xs text-stone-600">{label}</button>
                   ))}
                 </div>
               )}
