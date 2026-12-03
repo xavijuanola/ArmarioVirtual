@@ -5,7 +5,7 @@ import { activeItems, db, newId } from './db'
 import { getPrefs, styleTexts } from './prefs'
 import { syncWithPc } from './sync'
 import { resizeImage } from './images'
-import { health, HttpError, NetworkError, identifyPhoto, processPhoto, type Health } from './processor'
+import { health, HttpError, NetworkError, identifyPhoto, processPhoto, splitPhoto, type Health } from './processor'
 
 const POLL_MS = 60_000
 export const UPLOAD_PX = 2048
@@ -42,10 +42,12 @@ export async function enqueueWear(file: File, date: string) {
   void runQueue()
 }
 
-export async function enqueue(files: File[]) {
+/** New garments: one per photo, or (several) laid out together in each photo, cut apart by the PC. */
+export async function enqueue(files: File[], several = false) {
   for (const f of files) {
     await db.queue.add({
       id: newId(),
+      ...(several && { kind: 'split' as const }),
       photo: await resizeImage(f, UPLOAD_PX, 0.9),
       status: 'pending',
       created_at: new Date().toISOString(),
@@ -87,7 +89,18 @@ async function drain() {
     await db.queue.update(entry.id, { status: 'processing', error: undefined })
     setStatus({ busy: true, message: 'Procesando…' })
     try {
-      if (entry.kind === 'wear') {
+      if (entry.kind === 'split') {
+        const crops = await splitPhoto(entry.photo)
+        if (crops.length <= 1) {
+          await db.queue.update(entry.id, { kind: 'item', status: 'pending' }) // just one garment: process it as is
+        } else {
+          await db.transaction('rw', db.queue, async () => {
+            // created_at keeps the crops in reading order, right where the original photo was in the list.
+            await db.queue.bulkAdd(crops.map((photo, k) => ({ id: newId(), photo, status: 'pending' as const, created_at: new Date(Date.parse(entry.created_at) + k).toISOString() })))
+            await db.queue.delete(entry.id)
+          })
+        }
+      } else if (entry.kind === 'wear') {
         const items = (await activeItems()).map((i) => ({ id: i.id, category: i.category }))
         await db.queue.update(entry.id, { status: 'review', wear: await identifyPhoto(entry.photo, items, styleTexts(getPrefs().styles)) })
       } else {

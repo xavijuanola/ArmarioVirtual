@@ -145,6 +145,9 @@ Photos are processed one at a time on the GPU.
   `processor/data/backups/<name>/` every 6 h and the PC keeps the last 10 per person.
 - Ajustes → Restaurar desde el PC lists that person's backups on the PC (date, items, outfits, days) and restores one.
 - Ajustes → Exportar / Importar .zip for manual copies. Importing or restoring replaces all data on the phone.
+- Weather (optional, Ajustes → Tiempo): the phone asks Open-Meteo (free, no key) for the day's low/high with the
+  location rounded to ~10 km, once a day. It is the only call to a service outside your devices; no photos or wardrobe
+  data are sent.
 
 ## Processor API
 
@@ -154,9 +157,10 @@ All endpoints except `/health` require a user's token in `X-Armario-Token` once 
 | Endpoint | Body | Returns |
 |---|---|---|
 | `GET /health` | | status, token check, loaded models |
-| `POST /process` | multipart `item_id` (UUID), `photo`, optional `styles` JSON and `items` JSON `[{id, category}]` (to report `similar`, possible duplicates) | cutout + thumbnail (WebP), category, subcategory, colors, pattern, formality, seasons, warmth, style scores, confidences |
+| `POST /process` | multipart `item_id` (UUID), `photo`, optional `styles` JSON and `items` JSON `[{id, category}]` (to report `similar`, possible duplicates), optional `keep=false` ("¿Me lo compro?": nothing stored) | cutout + thumbnail (WebP), category, subcategory, colors, pattern, formality, seasons, warmth, style scores, confidences |
 | `POST /rescore` | `{styles, item_ids}` | new style scores from stored embeddings (no images) |
 | `POST /explain` | up to 5 outfits as JSON (no images) | Spanish explanations from Ollama; only ids that were sent are accepted |
+| `POST /split` | multipart `photo` with several garments laid out apart | one JPEG crop per garment (background kept) + its box, in reading order; each is then sent to `/process` |
 | `POST /identify` | multipart `photo` (mirror photo), `items` JSON `[{id, category}]`, optional `new_ids` (UUIDs) and `styles` | wardrobe candidates per body region; a region that matches nothing well (< 0.6) also returns a processed new item (`proposal`) using one of `new_ids` |
 | `POST /backup` | multipart `snapshot` (.zip) | stored in `processor/data/backups/` |
 | `GET /backups` | | the caller's backups, newest first, with item/outfit/day counts |

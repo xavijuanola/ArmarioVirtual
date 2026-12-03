@@ -1,3 +1,4 @@
+import base64
 import json
 import logging
 import re
@@ -19,6 +20,7 @@ from .explain import SYSTEM, ExplainRequest, ollama_chat, prompt, validate
 from .identify import identify
 from .models import Models
 from .pipeline import process, style_scores
+from .split import split_garments
 from .store import EmbeddingStore
 from .users import Users
 
@@ -146,6 +148,20 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         log.info("processed %s (%s) in %s ms: %s", item_id, result["source_px"], result["timings_ms"]["total"],
                  json.dumps(result["timings_ms"]))
         return result
+
+    @app.post("/split", dependencies=[Depends(require_token)])
+    def split_photo(photo: UploadFile = File(...)):
+        """Several garments laid out in one photo: one JPEG crop per garment, to queue each as a new item."""
+        data = photo.file.read(settings.max_upload_mb * 1024 * 1024 + 1)
+        if len(data) > settings.max_upload_mb * 1024 * 1024:
+            raise HTTPException(413, f"photo larger than {settings.max_upload_mb} MB")
+        t = time.perf_counter()
+        try:
+            crops = split_garments(data, models.remove_background)
+        except UnidentifiedImageError:
+            raise HTTPException(415, "unsupported image format")
+        log.info("split photo into %d garments in %.0f ms", len(crops), (time.perf_counter() - t) * 1000)
+        return {"items": [{"photo_jpeg": base64.b64encode(c).decode(), "box": list(b)} for c, b in crops]}
 
     @app.post("/identify", dependencies=[Depends(require_token)])
     def identify_outfit(photo: UploadFile = File(...), items: str = Form("[]"), new_ids: str = Form("[]"),

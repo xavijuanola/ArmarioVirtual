@@ -173,3 +173,24 @@ test('"¿Me lo compro?" judges a shop photo without storing anything', async ({ 
   const after = (await (await fetch(`${PROCESSOR_URL}/health`, { headers: { 'X-Armario-Token': TOKEN } })).json()).stored_embeddings
   expect(after).toBe(before)
 })
+
+test('a photo with several garments is cut into one item each', async ({ page }) => {
+  if (!proc) await startProcessor()
+  await page.goto('/#/settings')
+  await page.getByPlaceholder(/ts\.net/).fill(PROCESSOR_URL)
+  await page.locator('input[type=password]').fill(TOKEN)
+  await page.getByRole('button', { name: 'Guardar y comprobar' }).click()
+  await expect(page.getByText(/^Conectado como/)).toBeVisible({ timeout: 30_000 })
+  const jpeg = Buffer.from(await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 1200
+    const g = c.getContext('2d')!; g.fillStyle = '#e1e1dc'; g.fillRect(0, 0, 1600, 1200)
+    g.fillStyle = '#1e2a46'; g.fillRect(100, 120, 420, 520)
+    g.fillStyle = '#8b1e2d'; g.fillRect(950, 120, 450, 480)
+    g.fillStyle = '#2e6b3a'; g.fillRect(500, 760, 600, 380)
+    return c.toDataURL('image/jpeg', 0.92).split(',')[1]
+  }), 'base64')
+  await page.goto('/#/add')
+  await page.getByLabel(/Varias prendas en cada foto/).check()
+  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'flatlay.jpg', mimeType: 'image/jpeg', buffer: jpeg })
+  await expect(page.getByRole('button', { name: 'Revisar 3 prendas' })).toBeVisible({ timeout: 60_000 })
+})

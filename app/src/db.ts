@@ -94,10 +94,11 @@ export interface IdentifiedOutfit {
  * A photo waiting to be processed by the PC (or reviewed).
  * kind 'item' (default): a new garment; its id becomes the Item id.
  * kind 'wear': a mirror photo; the PC identifies the worn items and it becomes a WearLog.
+ * kind 'split': several garments in one photo; the PC cuts it into one 'item' entry per garment.
  */
 export interface QueueEntry {
   id: string
-  kind?: 'item' | 'wear'
+  kind?: 'item' | 'wear' | 'split'
   photo: Blob // downscaled to 2048 px on the phone
   status: 'pending' | 'processing' | 'review' | 'error'
   error?: string

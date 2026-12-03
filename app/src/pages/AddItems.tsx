@@ -17,6 +17,7 @@ export default function AddItems() {
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const [adding, setAdding] = useState(false)
+  const [several, setSeveral] = useState(false)
   const queue = useLiveQuery(() => db.queue.orderBy('created_at').filter((e) => e.kind !== 'wear').toArray(), [])
   const pc = useProcessorStatus()
   const toReview = queue?.filter((e) => e.status === 'review').length ?? 0
@@ -26,7 +27,7 @@ export default function AddItems() {
     if (!list?.length) return
     setAdding(true)
     try {
-      await enqueue(Array.from(list))
+      await enqueue(Array.from(list), several)
     } catch (e) {
       alert(`No se pudo añadir: ${(e as Error).message}`)
     } finally {
@@ -44,7 +45,16 @@ export default function AddItems() {
         <button className={`${btnPrimary} py-8`} disabled={adding} onClick={() => camera.current?.click()}>Hacer foto</button>
         <button className={`${btnSecondary} py-8`} disabled={adding} onClick={() => gallery.current?.click()}>Elegir de la galería</button>
       </div>
-      <p className="text-sm text-stone-500">Una prenda por foto, sobre un fondo liso. Puedes elegir varias a la vez.</p>
+      <label className="flex items-start gap-3 rounded-2xl bg-white p-3 text-sm">
+        <input type="checkbox" className="mt-0.5 h-5 w-5 accent-stone-900" checked={several} onChange={(e) => setSeveral(e.target.checked)} />
+        <span>
+          <span className="block font-medium">Varias prendas en cada foto</span>
+          <span className="block text-stone-500">Extiéndelas sobre la cama o el suelo sin que se toquen; el PC las separa y revisas cada una.</span>
+        </span>
+      </label>
+      <p className="text-sm text-stone-500">
+        {several ? 'Deja un hueco de un palmo entre prenda y prenda.' : 'Una prenda por foto, sobre un fondo liso. Puedes elegir varias fotos a la vez.'}
+      </p>
 
       {toReview > 0 && (
         <button className={`${btnPrimary} w-full bg-emerald-700`} onClick={() => navigate('/review')}>
@@ -67,13 +77,15 @@ export default function AddItems() {
             <li key={e.id} className="flex items-center gap-3 p-3">
               <BlobImage blob={e.result?.images.thumbnail ?? e.photo} className="h-14 w-14 shrink-0 rounded-lg bg-stone-100 object-contain" />
               <div className="min-w-0 flex-1">
-                <div className={`text-sm font-medium ${e.status === 'error' ? 'text-red-700' : ''}`}>{STATUS_LABEL[e.status]}</div>
+                <div className={`text-sm font-medium ${e.status === 'error' ? 'text-red-700' : ''}`}>
+                  {e.kind === 'split' && e.status !== 'error' ? (e.status === 'processing' ? 'Separando prendas…' : 'En cola: varias prendas') : STATUS_LABEL[e.status]}
+                </div>
                 {e.error && <div className="truncate text-xs text-stone-500">{e.error}</div>}
               </div>
               <div className="flex shrink-0 gap-3 text-sm">
                 {e.status === 'review' && <Link className="font-medium underline" to={`/review/${e.id}`}>Revisar</Link>}
                 {e.status === 'error' && <button className="underline" onClick={() => retry(e.id)}>Reintentar</button>}
-                {(e.status === 'pending' || e.status === 'error') && (
+                {(e.status === 'pending' || e.status === 'error') && e.kind !== 'split' && (
                   <Link className="underline" to={`/review/${e.id}`}>A mano</Link>
                 )}
                 {e.status !== 'processing' && (

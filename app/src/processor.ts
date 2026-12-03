@@ -100,6 +100,15 @@ export async function processPhoto(
   return toProcessedItem(await res.json())
 }
 
+/** Several garments laid out in one photo: one crop (JPEG, background kept) per garment, in reading order. */
+export async function splitPhoto(photo: Blob): Promise<Blob[]> {
+  const form = new FormData()
+  form.append('photo', photo, 'photo')
+  const res = await call('/split', { method: 'POST', body: form }, PROCESS_TIMEOUT_MS)
+  const { items } = (await res.json()) as { items: { photo_jpeg: string }[] }
+  return items.map((i) => b64ToBlob(i.photo_jpeg, 'image/jpeg'))
+}
+
 function b64ToBlob(b64: string, type: string): Blob {
   const bin = atob(b64)
   const bytes = new Uint8Array(bin.length)
