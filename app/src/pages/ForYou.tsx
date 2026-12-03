@@ -14,6 +14,7 @@ import { styleByName } from '../engine/styles'
 import { usePrefs } from '../prefs'
 import { explainRemote, type ExplainOutfit } from '../processor'
 import { useProcessorStatus } from '../queue'
+import { outfitTemperature, useForecast } from '../weather'
 import { PALETTE, PALETTE_BY_NAME, PATTERNS, subcategoryLabel } from '../taxonomy'
 
 const BATCH = 5
@@ -38,7 +39,9 @@ export default function ForYou() {
   const [styleName, setStyleName] = useState('')
   const [colors, setColors] = useState<string[]>([])
   const locked = useMemo(() => params.getAll('lock'), [params])
-  const [temperature, setTemperature] = useState<number | null>(null)
+  const [temperature, setTemperature] = useState<number | null>(null) // set by hand; overrides the forecast
+  const forecast = useForecast()
+  const temp = temperature ?? (forecast ? outfitTemperature(forecast) : null)
   const [occasion, setOccasion] = useState('')
   const [panel, setPanel] = useState<'' | 'more'>('')
   const [expanded, setExpanded] = useState(false)
@@ -81,7 +84,7 @@ export default function ForYou() {
     const available = items.filter((i) => locked.includes(i.id) || !inLaundry(i, today, laundryDays))
     const opts: GenerateOptions = {
       styles: chosenStyles,
-      temperature: temperature ?? undefined,
+      temperature: temp ?? undefined,
       locked,
       colors,
       wearLog: wearlogs,
@@ -113,7 +116,7 @@ export default function ForYou() {
     setNotes(r.notes)
     if (!batch.length) setExhausted(true)
     setDeck((d) => [...d, ...batch])
-  }, [items, rated, wearlogs, chosenStyles, temperature, locked, colors, recencyDays, model, tweaks, laundryDays, forgottenDays])
+  }, [items, rated, wearlogs, chosenStyles, temp, locked, colors, recencyDays, model, tweaks, laundryDays, forgottenDays])
 
   // Better explanations from the PC's LLM for the next cards, as soon as the PC is reachable.
   const asked = useRef(new Set<string>())
@@ -150,7 +153,7 @@ export default function ForYou() {
     forgottenShown.current = new Set()
     setDeck([])
     setExhausted(false)
-  }, [ready, styleName, colors, locked.join(), temperature])
+  }, [ready, styleName, colors, locked.join(), temp])
 
   useEffect(() => {
     if (ready && deck.length < 2 && !exhausted) refill()
@@ -209,6 +212,7 @@ export default function ForYou() {
           <h1 className="font-display text-[3.1rem] leading-[0.95] font-normal capitalize">
             {weekday} {now.getDate()}
           </h1>
+          {forecast && temperature === null && <div className="mt-1 text-sm text-stone-500">{forecast.min}–{forecast.max} °C</div>}
         </div>
         <SettingsLink />
       </header>
@@ -273,13 +277,20 @@ export default function ForYou() {
           <section className="flex items-center gap-2">
             <h3 className="w-28 font-medium">Temperatura</h3>
             {temperature === null ? (
-              <button className="underline" onClick={() => setTemperature(18)}>Indicar</button>
+              forecast ? (
+                <span className="flex flex-1 items-center gap-2">
+                  <span className="text-stone-600">{temp} °C según el tiempo de hoy</span>
+                  <button className="ml-auto text-xs text-stone-500 underline" onClick={() => setTemperature(temp)}>Cambiar</button>
+                </span>
+              ) : (
+                <button className="underline" onClick={() => setTemperature(18)}>Indicar</button>
+              )
             ) : (
               <>
                 <button className="h-9 w-9 rounded-full border border-stone-300" aria-label="Menos" onClick={() => setTemperature((t) => (t ?? 18) - 2)}>−</button>
                 <span className="w-14 text-center font-medium">{temperature} °C</span>
                 <button className="h-9 w-9 rounded-full border border-stone-300" aria-label="Más" onClick={() => setTemperature((t) => (t ?? 18) + 2)}>+</button>
-                <button className="ml-auto text-xs text-stone-500 underline" onClick={() => setTemperature(null)}>Quitar</button>
+                <button className="ml-auto text-xs text-stone-500 underline" onClick={() => setTemperature(null)}>{forecast ? 'Usar el tiempo' : 'Quitar'}</button>
               </>
             )}
           </section>

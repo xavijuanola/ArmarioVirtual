@@ -39,3 +39,24 @@ test('"¿por qué no?" stores the reason of a dislike', async ({ page }) => {
   })
   expect(saved).toEqual([expect.objectContaining({ rating: -1, reason: 'item', reason_item: itemId('a4') })])
 })
+
+test('today uses the temperature from the forecast', async ({ page }) => {
+  await page.route('https://geocoding-api.open-meteo.com/**', (r) => r.fulfill({ json: { results: [{ name: 'Girona', latitude: 41.98, longitude: 2.82 }] } }))
+  let asked = ''
+  await page.route('https://api.open-meteo.com/**', (r) => {
+    asked = r.request().url()
+    return r.fulfill({ json: { daily: { temperature_2m_min: [6.2], temperature_2m_max: [13.4] } } })
+  })
+  await page.goto('/')
+  await seedItems(page, BASIC)
+  await page.goto('/#/settings')
+  await page.reload()
+  await page.getByLabel('Ciudad').fill('Girona')
+  await page.getByRole('button', { name: 'Buscar' }).click()
+  await expect(page.getByText('Girona: hoy 6–13 °C (propuestas para 10 °C)')).toBeVisible()
+  expect(asked).toMatch(/latitude=42&longitude=2\.8&/)
+  await page.goto('/')
+  await expect(page.getByText('6–13 °C')).toBeVisible()
+  await page.getByRole('button', { name: 'Ajustar propuestas' }).click()
+  await expect(page.getByText('10 °C según el tiempo de hoy')).toBeVisible()
+})

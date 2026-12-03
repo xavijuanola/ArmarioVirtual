@@ -5,11 +5,14 @@ import { DEFAULT_STYLES, type StyleDef } from './engine/styles'
 
 const KEY = 'armario.prefs'
 
+export interface Place { name: string; lat: number; lon: number } // lat/lon rounded to 0.1°
+
 export interface Prefs {
   styles: StyleDef[]
   recencyDays: number
   laundryDays: number
   forgottenDays: number
+  place?: Place | null // for today's weather; unset = no weather
   lastBackupAt?: string // ISO
   rescoredHash?: string // style list last sent to /rescore
 }

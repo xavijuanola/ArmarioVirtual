@@ -6,6 +6,7 @@ import { db } from '../db'
 import { getConfig, listBackups, parseConnectionCode, setConfig, type PcBackup } from '../processor'
 import { runQueue, useProcessorStatus } from '../queue'
 import StyleEditor from '../components/StyleEditor'
+import WeatherSettings from '../components/WeatherSettings'
 import { setPrefs, usePrefs } from '../prefs'
 
 const mb = (n?: number) => (n == null ? '?' : `${(n / 1024 / 1024).toFixed(1)} MB`)
@@ -184,6 +185,8 @@ export default function Settings() {
           <span className="text-stone-600">días</span>
         </label>
       </section>
+
+      <WeatherSettings />
 
       <section className="space-y-3 rounded-3xl bg-white p-5">
         <h2 className="font-medium">Copia de seguridad</h2>
