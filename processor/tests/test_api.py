@@ -37,6 +37,14 @@ def test_process_stores_embedding(tmp_path, fake_models):
     assert c.get("/health").json()["stored_embeddings"] == 1
 
 
+def test_process_without_keep_stores_nothing(tmp_path, fake_models):
+    c = client(tmp_path, fake_models)
+    r = c.post("/process", data={"item_id": ID, "keep": "false"},
+               files={"photo": ("p.jpg", synthetic_photo(size=(800, 600)), "image/jpeg")})
+    assert r.status_code == 200 and r.json()["category"]
+    assert c.get("/health").json()["stored_embeddings"] == 0
+
+
 def test_process_reports_similar_items_among_the_phones_own(tmp_path, fake_models):
     c = client(tmp_path, fake_models)
     navy = synthetic_photo(size=(800, 600), shapes=(((30, 42, 70), (0.3, 0.2, 0.7, 0.8)),))

@@ -146,3 +146,30 @@ test('the same garment photographed twice is recognized and merged', async ({ pa
     return new Promise<number>((r) => { const q = db.transaction('items').objectStore('items').count(); q.onsuccess = () => r(q.result) })
   })).toBe(1)
 })
+
+test('"¿Me lo compro?" judges a shop photo without storing anything', async ({ page }) => {
+  if (!proc) await startProcessor()
+  await page.goto('/')
+  const { BASIC, seedItems } = await import('./seed')
+  await seedItems(page, [...BASIC, ...BASIC.map((b) => ({ ...b, id: `b${b.id.slice(1)}` }))])
+  await page.goto('/#/settings')
+  await page.reload()
+  await page.getByPlaceholder(/ts\.net/).fill(PROCESSOR_URL)
+  await page.locator('input[type=password]').fill(TOKEN)
+  await page.getByRole('button', { name: 'Guardar y comprobar' }).click()
+  await expect(page.getByText(/^Conectado como/)).toBeVisible({ timeout: 30_000 })
+  const before = (await (await fetch(`${PROCESSOR_URL}/health`, { headers: { 'X-Armario-Token': TOKEN } })).json()).stored_embeddings
+  const jpeg = Buffer.from(await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 900
+    const g = c.getContext('2d')!; g.fillStyle = '#e1e1dc'; g.fillRect(0, 0, 1200, 900); g.fillStyle = '#2a2a2a'; g.fillRect(350, 150, 500, 600)
+    return c.toDataURL('image/jpeg', 0.92).split(',')[1]
+  }), 'base64')
+
+  await page.getByRole('button', { name: /^Añadir/ }).click()
+  await page.getByRole('button', { name: /¿Me lo compro\?/ }).click()
+  await page.locator('main input[type=file]').setInputFiles({ name: 'shop.jpg', mimeType: 'image/jpeg', buffer: jpeg })
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(/Buena compra|Piénsatelo|No combina|Ya tienes/, { timeout: 60_000 })
+  await expect(page.getByRole('button', { name: 'La compré' })).toBeVisible()
+  const after = (await (await fetch(`${PROCESSOR_URL}/health`, { headers: { 'X-Armario-Token': TOKEN } })).json()).stored_embeddings
+  expect(after).toBe(before)
+})

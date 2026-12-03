@@ -88,9 +88,11 @@ export async function health(cfg = getConfig()): Promise<Health> {
 
 export async function processPhoto(
   id: string, photo: Blob, styles: { name: string; description: string }[] = [], items: { id: string; category: string }[] = [],
+  keep = true, // false: just look at it ("¿Me lo compro?"); the PC stores nothing
 ) {
   const form = new FormData()
   form.append('item_id', id)
+  if (!keep) form.append('keep', 'false')
   form.append('styles', JSON.stringify(styles))
   form.append('items', JSON.stringify(items)) // the phone's items, to spot duplicates
   form.append('photo', photo, 'photo')

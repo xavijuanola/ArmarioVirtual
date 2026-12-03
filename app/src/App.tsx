@@ -15,6 +15,7 @@ import WearReview from './pages/WearReview'
 import WardrobeReview from './pages/WardrobeReview'
 import Gaps from './pages/Gaps'
 import Stats from './pages/Stats'
+import Buy from './pages/Buy'
 import { enqueueWear } from './queue'
 
 const ICON = {
@@ -63,6 +64,7 @@ function Shell() {
           <Route path="/repaso" element={<WardrobeReview />} />
           <Route path="/huecos" element={<Gaps />} />
           <Route path="/stats" element={<Stats />} />
+          <Route path="/comprar" element={<Buy />} />
         </Routes>
       </main>
 
@@ -85,6 +87,15 @@ function Shell() {
             <span>
               <span className="block font-medium">Prendas nuevas</span>
               <span className="block text-sm text-stone-500">Una prenda por foto, sobre un fondo liso.</span>
+            </span>
+          </button>
+          <button className="flex items-center gap-4 rounded-2xl border border-stone-200 p-4 text-left" onClick={() => { setSheet(false); navigate('/comprar') }}>
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-stone-300">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8h12l-1 12H7zM9 8V6.5a3 3 0 0 1 6 0V8" /></svg>
+            </span>
+            <span>
+              <span className="block font-medium">¿Me lo compro?</span>
+              <span className="block text-sm text-stone-500">Foto en la tienda: te digo si ya tienes algo parecido y qué te aporta. No se guarda.</span>
             </span>
           </button>
         </div>

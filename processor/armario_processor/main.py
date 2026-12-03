@@ -119,6 +119,7 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         photo: UploadFile = File(...),
         styles: str = Form("[]"),
         items: str = Form("[]"),
+        keep: bool = Form(True),  # false: only look ("¿Me lo compro?"), nothing is stored
     ):
         try:
             item_id = str(uuid.UUID(item_id))
@@ -140,7 +141,8 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
         stored = store.all()
         sims = sorted(((float(stored[i] @ emb), i) for i in set(known) if i in stored and i != item_id), reverse=True)
         result["similar"] = [{"item_id": i, "similarity": round(s, 4)} for s, i in sims[:3]]
-        store.put(item_id, settings.clip_model, emb)
+        if keep:
+            store.put(item_id, settings.clip_model, emb)
         log.info("processed %s (%s) in %s ms: %s", item_id, result["source_px"], result["timings_ms"]["total"],
                  json.dumps(result["timings_ms"]))
         return result
