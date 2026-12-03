@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import OutfitCanvas from '../components/OutfitCanvas'
+import { canTryOn, TryOnSheet } from '../components/TryOn'
 import { BlobImage, btnPrimary, btnSecondary, PageTitle } from '../components/ui'
 import { activeItems, itemFromPhoto, newId, type Item } from '../db'
 import { judgePurchase, MIN_WARDROBE, type BuyVerdict } from '../engine/buy'
@@ -32,6 +33,7 @@ export default function Buy() {
   const [cand, setCand] = useState<Item>()
   const [similar, setSimilar] = useState<{ item_id: string; similarity: number }[]>([])
   const [state, setState] = useState<'' | 'busy' | string>('')
+  const [trying, setTrying] = useState(false)
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items])
 
   const look = async (f?: File) => {
@@ -131,6 +133,8 @@ export default function Buy() {
             </div>
           )}
 
+          {canTryOn(cand) && <button className={`${btnSecondary} w-full`} onClick={() => setTrying(true)}>Pruébatela</button>}
+          <TryOnSheet open={trying} onClose={() => setTrying(false)} items={[cand]} />
           <div className="grid grid-cols-2 gap-3">
             <button className={btnSecondary} onClick={() => { setCand(undefined); input.current?.click() }}>Otra prenda</button>
             <button className={btnPrimary} onClick={bought}>La compré</button>

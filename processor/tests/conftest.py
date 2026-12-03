@@ -45,6 +45,14 @@ class FakeModels:
             out[np.abs(a - np.array(color)).sum(-1) < 40] = label
         return out
 
+    def try_on(self, person: Image.Image, garment: Image.Image, mask: np.ndarray) -> Image.Image:
+        """Paints the masked area with the garment's mean color (enough to check the plumbing)."""
+        a = np.asarray(person).copy()
+        g = np.asarray(garment).reshape(-1, 3)
+        g = g[np.abs(g.astype(int) - 255).sum(1) > 30]
+        a[mask] = g.mean(0) if len(g) else 128
+        return Image.fromarray(a)
+
     # Color -> Fashionpedia label, for splitting a jacket from the top under it (5 jacket, 2 t-shirt).
     garment_colors: dict[tuple, int] = {}
 

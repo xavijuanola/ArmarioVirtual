@@ -60,3 +60,37 @@ test('today uses the temperature from the forecast', async ({ page }) => {
   await page.getByRole('button', { name: 'Ajustar propuestas' }).click()
   await expect(page.getByText('10 °C según el tiempo de hoy')).toBeVisible()
 })
+
+test('try-on: body photo in Ajustes, then an item on me', async ({ page }) => {
+  const PC = 'http://pc.test'
+  let sent: string[] = []
+  await page.route(`${PC}/**`, async (r) => {
+    const url = r.request().url()
+    if (url.endsWith('/health')) return r.fulfill({ json: { status: 'ok', token_required: false, token_ok: true, user: 'xavi', models_loaded: {}, stored_embeddings: 0 } })
+    if (url.endsWith('/tryon')) {
+      sent = (r.request().postDataBuffer()?.toString('latin1') ?? '').match(/Content-Disposition: form-data; name="(\w+)"/g) ?? []
+      const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+      return r.fulfill({ json: { image_jpeg: png, timings_ms: { total: 1 } } })
+    }
+    return r.fulfill({ status: 404, json: { detail: 'not found' } })
+  })
+  await page.goto('/')
+  await seedItems(page, BASIC)
+  await page.goto('/#/settings')
+  await page.reload()
+  await page.getByPlaceholder(/ts\.net/).fill(PC)
+  await page.getByRole('button', { name: 'Guardar y comprobar' }).click()
+  await expect(page.getByText(/^Conectado como/)).toBeVisible()
+  const photo = Buffer.from(await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 300; c.height = 600
+    const g = c.getContext('2d')!; g.fillStyle = '#ddd'; g.fillRect(0, 0, 300, 600); g.fillStyle = '#345'; g.fillRect(100, 100, 100, 400)
+    return c.toDataURL('image/jpeg').split(',')[1]
+  }), 'base64')
+  await page.locator('#probador input[type=file]').setInputFiles({ name: 'me.jpg', mimeType: 'image/jpeg', buffer: photo })
+  await expect(page.getByAltText('Tu foto para el probador')).toBeVisible()
+
+  await page.goto(`/#/item/${itemId('a1')}`)
+  await page.getByRole('button', { name: 'Pruébatela' }).click()
+  await expect(page.getByRole('button', { name: 'Guardar imagen' })).toBeVisible()
+  expect(sent.map((x) => x.split('name=')[1])).toEqual(['"person"', '"garments"', '"categories"'])
+})

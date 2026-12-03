@@ -109,6 +109,16 @@ export async function splitPhoto(photo: Blob): Promise<Blob[]> {
   return items.map((i) => b64ToBlob(i.photo_jpeg, 'image/jpeg'))
 }
 
+/** The user's full-body photo wearing 1-3 garments (cutouts); nothing is stored on the PC. ~5 s per garment. */
+export async function tryOnPhoto(person: Blob, garments: { image: Blob; category: string }[]): Promise<Blob> {
+  const form = new FormData()
+  form.append('person', person, 'person')
+  for (const g of garments) form.append('garments', g.image, 'garment')
+  form.append('categories', JSON.stringify(garments.map((g) => g.category)))
+  const res = await call('/tryon', { method: 'POST', body: form }, PROCESS_TIMEOUT_MS)
+  return b64ToBlob((await res.json()).image_jpeg, 'image/jpeg')
+}
+
 function b64ToBlob(b64: string, type: string): Blob {
   const bin = atob(b64)
   const bytes = new Uint8Array(bin.length)

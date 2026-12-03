@@ -63,6 +63,14 @@ describe('backup zip', () => {
     expect(back.prefs).toEqual({ styles: [], recencyDays: 5 })
   })
 
+  it('round-trips the try-on body photo and leaves it out when there is none', async () => {
+    const body = new Blob([new Uint8Array([5, 5, 5])], { type: 'image/jpeg' })
+    const back = zipToSnapshot(await snapshotToZip({ items: [], outfits: [], wearlogs: [], body }))
+    expect(back.body!.type).toBe('image/jpeg')
+    expect([...new Uint8Array(await back.body!.arrayBuffer())]).toEqual([5, 5, 5])
+    expect(zipToSnapshot(await snapshotToZip({ items: [], outfits: [], wearlogs: [] })).body).toBeUndefined()
+  })
+
   it('rejects zips that are not Armario backups', async () => {
     const { zipSync, strToU8 } = await import('fflate')
     expect(() => zipToSnapshot(zipSync({ 'data.json': strToU8('{"format":"x"}') }))).toThrow()

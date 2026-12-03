@@ -21,6 +21,7 @@ from .identify import identify
 from .models import Models
 from .pipeline import process, style_scores
 from .split import split_garments
+from .tryon import try_on
 from .store import EmbeddingStore
 from .users import Users
 
@@ -162,6 +163,28 @@ def create_app(settings: Settings | None = None, models=None, chat=None) -> Fast
             raise HTTPException(415, "unsupported image format")
         log.info("split photo into %d garments in %.0f ms", len(crops), (time.perf_counter() - t) * 1000)
         return {"items": [{"photo_jpeg": base64.b64encode(c).decode(), "box": list(b)} for c, b in crops]}
+
+    @app.post("/tryon", dependencies=[Depends(require_token)])
+    def try_on_photo(person: UploadFile = File(...), garments: list[UploadFile] = File(...), categories: str = Form("[]")):
+        """The user's full-body photo wearing 1-3 garments (cutouts) of the given item categories. Nothing is stored."""
+        try:
+            cats = TypeAdapter(list[str]).validate_json(categories)
+        except ValidationError:
+            raise HTTPException(422, "categories must be a JSON list")
+        if not 1 <= len(garments) <= 3 or len(cats) != len(garments):
+            raise HTTPException(422, "send 1 to 3 garments, each with its category")
+        limit = settings.max_upload_mb * 1024 * 1024
+        files = [f.file.read(limit + 1) for f in [person, *garments]]
+        if any(len(b) > limit for b in files):
+            raise HTTPException(413, f"photo larger than {settings.max_upload_mb} MB")
+        try:
+            jpeg, timings = try_on(files[0], list(zip(files[1:], cats)), models)
+        except UnidentifiedImageError:
+            raise HTTPException(415, "unsupported image format")
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        log.info("try-on %s in %s ms", cats, json.dumps(timings))
+        return {"image_jpeg": base64.b64encode(jpeg).decode(), "timings_ms": timings}
 
     @app.post("/identify", dependencies=[Depends(require_token)])
     def identify_outfit(photo: UploadFile = File(...), items: str = Form("[]"), new_ids: str = Form("[]"),

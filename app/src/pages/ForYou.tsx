@@ -5,6 +5,7 @@ import OutfitCanvas from '../components/OutfitCanvas'
 import SwipeCard, { type SwipeDir, type SwipeHandle } from '../components/SwipeCard'
 import { BlobImage, Chip, Sheet, SettingsLink, btnPrimary } from '../components/ui'
 import Welcome from '../components/Welcome'
+import { canTryOn, TryOnSheet } from '../components/TryOn'
 import { activeItems, db, logWear, newId, todayISO, type Item } from '../db'
 import { forgotten, idleDays, inLaundry } from '../engine/availability'
 import { generate, signature, type GenerateOptions, type GeneratedOutfit } from '../engine/generate'
@@ -45,6 +46,7 @@ export default function ForYou() {
   const [occasion, setOccasion] = useState('')
   const [panel, setPanel] = useState<'' | 'more'>('')
   const [expanded, setExpanded] = useState(false)
+  const [trying, setTrying] = useState(false)
 
   const [deck, setDeck] = useState<Card[]>([])
   const [notes, setNotes] = useState<string[]>([])
@@ -308,13 +310,19 @@ export default function ForYou() {
               <OutfitCanvas items={deck[1].item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)} className={CANVAS_H} />
             </div>
           )}
+          <TryOnSheet open={trying} onClose={() => setTrying(false)} items={top.item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)} />
           <SwipeCard key={top.signature} ref={card} onSwipe={(dir) => decide(top, dir)}>
             <div className="animate-settle rounded-[1.75rem] border border-stone-200 bg-stone-100 p-2 shadow-[0_20px_40px_-30px_rgb(0_0_0/0.35)]">
               <div className="relative">
                 <OutfitCanvas items={top.item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)} className={CANVAS_H} />
                 <div className="flex items-baseline justify-between px-3 pt-2">
                   <span className="font-display text-lg">{styleByName(styles, top.style)?.label ?? top.style}</span>
-                  <span className="text-xs text-stone-500" title={`Puntuación ${top.result.score}/100`}>{verdict(top.result.score)}</span>
+                  <span className="flex items-baseline gap-3">
+                    <span className="text-xs text-stone-500" title={`Puntuación ${top.result.score}/100`}>{verdict(top.result.score)}</span>
+                    {top.item_ids.some((id) => byId.get(id) && canTryOn(byId.get(id)!)) && (
+                      <button className="text-xs font-medium underline" onClick={() => setTrying(true)}>Pruébatelo</button>
+                    )}
+                  </span>
                 </div>
               </div>
               {top.forgottenId && byId.get(top.forgottenId) && (

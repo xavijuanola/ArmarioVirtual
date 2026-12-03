@@ -165,7 +165,7 @@ test('"¿Me lo compro?" judges a shop photo without storing anything', async ({ 
     return c.toDataURL('image/jpeg', 0.92).split(',')[1]
   }), 'base64')
 
-  await page.getByRole('button', { name: /^Añadir/ }).click()
+  await page.getByRole('button', { name: /^Añadir: foto/ }).click()
   await page.getByRole('button', { name: /¿Me lo compro\?/ }).click()
   await page.locator('main input[type=file]').setInputFiles({ name: 'shop.jpg', mimeType: 'image/jpeg', buffer: jpeg })
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(/Buena compra|Piénsatelo|No combina|Ya tienes/, { timeout: 60_000 })

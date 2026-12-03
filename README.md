@@ -34,6 +34,7 @@ Models download into `processor/data/models/` on first use (nothing goes to `~/.
 | `Marqo/marqo-fashionSigLIP` | tagging, style scores, matching | ~0.8 GB |
 | `mattmdjaga/segformer_b2_clothes` | finding clothes in mirror photos | ~0.1 GB |
 | `sayeed99/segformer-b3-fashion` | telling an open jacket from the top under it in mirror photos | ~0.2 GB |
+| `zhengchong/CatVTON` (mix-48k-1024 attention) + `stable-diffusion-v1-5/stable-diffusion-inpainting` (UNet fp16) + `stabilityai/sd-vae-ft-mse` | virtual try-on | ~2.2 GB |
 | `qwen3:8b` (Ollama) | Spanish outfit explanations (optional) | ~5.2 GB |
 
 ```sh
@@ -43,6 +44,11 @@ ollama pull qwen3:8b      # optional: without it the app keeps its own template 
 Models load on the first request and are released from VRAM after `ARMARIO_MODEL_IDLE_SECONDS` (default 600).
 While loaded they use about 10 GB of VRAM (`ARMARIO_REMBG_GPU_MEM_GB` caps background removal).
 Measured on an RTX 4090 with a 12 MP photo: ~0.55 s per item, ~8.5 s for the first one (model loading).
+Try-on: ~5.3 s per garment at 1024x768 (30 steps, fp16), ~8 s the first time, ~4 GB of VRAM.
+
+Licenses: CatVTON's weights are CC BY-NC-SA 4.0 (personal, non-commercial use only); Stable Diffusion 1.5 inpainting is
+CreativeML OpenRAIL-M. `armario_processor/tryon.py` re-implements CatVTON's inference loop (Chong et al. 2024,
+arXiv:2407.15886) and builds the repaint mask from the ATR parser instead of DensePose + SCHP.
 
 ## 2. Running
 
@@ -160,6 +166,7 @@ All endpoints except `/health` require a user's token in `X-Armario-Token` once 
 | `POST /process` | multipart `item_id` (UUID), `photo`, optional `styles` JSON and `items` JSON `[{id, category}]` (to report `similar`, possible duplicates), optional `keep=false` ("¿Me lo compro?": nothing stored) | cutout + thumbnail (WebP), category, subcategory, colors, pattern, formality, seasons, warmth, style scores, confidences |
 | `POST /rescore` | `{styles, item_ids}` | new style scores from stored embeddings (no images) |
 | `POST /explain` | up to 5 outfits as JSON (no images) | Spanish explanations from Ollama; only ids that were sent are accepted |
+| `POST /tryon` | multipart `person` (full-body photo), 1-3 `garments` (cutouts) and `categories` JSON (top, knitwear, outerwear, bottom) | the person wearing them (JPEG, base64), applied bottoms, then tops, then outerwear; nothing is stored |
 | `POST /split` | multipart `photo` with several garments laid out apart | one JPEG crop per garment (background kept) + its box, in reading order; each is then sent to `/process` |
 | `POST /identify` | multipart `photo` (mirror photo), `items` JSON `[{id, category}]`, optional `new_ids` (UUIDs) and `styles` | wardrobe candidates per body region; a region that matches nothing well (< 0.6) also returns a processed new item (`proposal`) using one of `new_ids` |
 | `POST /backup` | multipart `snapshot` (.zip) | stored in `processor/data/backups/` |

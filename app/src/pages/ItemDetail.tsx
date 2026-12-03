@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ItemForm from '../components/ItemForm'
 import StatusPanel from '../components/StatusPanel'
+import { canTryOn, TryOnSheet } from '../components/TryOn'
 import { BlobImage, btnPrimary, btnSecondary } from '../components/ui'
 import { db, EDITABLE_FIELDS, FROM_PHOTO_NOTE, mergeItems, setLaundry, todayISO, type Item, type ItemAttributes } from '../db'
 import { inLaundry } from '../engine/availability'
@@ -25,6 +26,7 @@ export default function ItemDetail() {
   const { laundryDays } = usePrefs()
   const [rephoto, setRephoto] = useState('')
   const [merging, setMerging] = useState(false)
+  const [trying, setTrying] = useState(false)
   const [mergeWith, setMergeWith] = useState<Item>()
   const sameCategory = useLiveQuery(
     () => (item && merging ? db.items.where('category').equals(item.category).filter((i) => i.id !== item.id).toArray() : []),
@@ -99,6 +101,8 @@ export default function ItemDetail() {
           ? <button className={`${btnSecondary} bg-sky-50`} onClick={() => setLaundry(item.id, false)}>Ya está limpia</button>
           : <button className={btnSecondary} onClick={() => setLaundry(item.id, true)}>Para lavar</button>}
       </div>}
+      {canTryOn(item) && <button className={`${btnSecondary} w-full`} onClick={() => setTrying(true)}>Pruébatela</button>}
+      <TryOnSheet open={trying} onClose={() => setTrying(false)} items={[item]} />
       <StatusPanel item={item} />
       <label className="flex items-center gap-3 text-sm">
         <span className="text-stone-500">Me costó</span>

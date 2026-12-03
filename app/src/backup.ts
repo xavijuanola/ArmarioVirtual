@@ -7,6 +7,7 @@ export interface Snapshot {
   items: Item[]
   outfits: Outfit[]
   wearlogs: WearLog[]
+  body?: Blob // full-body photo for the try-on (absent in older backups or if not set)
   prefs?: Pick<Prefs, 'styles' | 'recencyDays'> & Partial<Pick<Prefs, 'laundryDays' | 'forgottenDays'>> // style list + settings (absent in older backups)
 }
 
@@ -44,6 +45,11 @@ export async function snapshotToZip(snap: Snapshot): Promise<Uint8Array> {
     files[path] = [new Uint8Array(await photo.arrayBuffer()), { level: 0 }]
     wearlogs.push({ ...rest, photo: path })
   }
+  let body: string | undefined
+  if (snap.body) {
+    body = `images/body.${EXT[snap.body.type] ?? 'bin'}`
+    files[body] = [new Uint8Array(await snap.body.arrayBuffer()), { level: 0 }]
+  }
   const data = {
     format: FORMAT,
     version: VERSION,
@@ -51,6 +57,7 @@ export async function snapshotToZip(snap: Snapshot): Promise<Uint8Array> {
     items,
     outfits: snap.outfits,
     wearlogs,
+    body,
     prefs: snap.prefs,
   }
   files['data.json'] = strToU8(JSON.stringify(data))
@@ -73,11 +80,12 @@ export function zipToSnapshot(bytes: Uint8Array): Snapshot {
     images: { cutout: blobFor(r.images.cutout), thumbnail: blobFor(r.images.thumbnail) },
   }))
   const wearlogs: WearLog[] = ((data.wearlogs ?? []) as WearRecord[]).map(({ photo, ...w }) => (photo ? { ...w, photo: blobFor(photo) } : w))
-  return { items, outfits: data.outfits ?? [], wearlogs, prefs: data.prefs }
+  return { items, outfits: data.outfits ?? [], wearlogs, prefs: data.prefs, ...(data.body && { body: blobFor(data.body) }) }
 }
 
 export async function readSnapshot(): Promise<Snapshot> {
-  return db.transaction('r', db.items, db.outfits, db.wearlogs, async () => ({
+  return db.transaction('r', db.items, db.outfits, db.wearlogs, db.profile, async () => ({
+    body: (await db.profile.get('me'))?.photo,
     items: await db.items.toArray(),
     outfits: await db.outfits.toArray(),
     wearlogs: await db.wearlogs.toArray(),
@@ -87,8 +95,10 @@ export async function readSnapshot(): Promise<Snapshot> {
 
 /** Replace all local data with the snapshot. */
 export async function restoreSnapshot(snap: Snapshot): Promise<void> {
-  await db.transaction('rw', db.items, db.outfits, db.wearlogs, async () => {
+  await db.transaction('rw', db.items, db.outfits, db.wearlogs, db.profile, async () => {
     await Promise.all([db.items.clear(), db.outfits.clear(), db.wearlogs.clear()])
+    // A backup without a body photo (older ones) keeps the one already on the phone.
+    if (snap.body) await db.profile.put({ id: 'me', photo: snap.body, updated_at: new Date().toISOString() })
     await db.items.bulkAdd(snap.items)
     await db.outfits.bulkAdd(snap.outfits)
     await db.wearlogs.bulkAdd(snap.wearlogs)

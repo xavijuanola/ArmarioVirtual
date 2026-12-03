@@ -25,6 +25,7 @@ class Models:
         self._clip = None  # (model, preprocess, tokenizer)
         self._seg = None  # (model, image processor)
         self._garments = None  # (model, image processor)
+        self._tryon = None  # tryon.TryOn
         self._text_cache: dict[str, np.ndarray] = {}
         self._device = None
 
@@ -106,7 +107,7 @@ class Models:
     @property
     def loaded(self) -> dict[str, bool]:
         return {"rembg": self._rembg is not None, "clip": self._clip is not None, "seg": self._seg is not None,
-                "garments": self._garments is not None}
+                "garments": self._garments is not None, "tryon": self._tryon is not None}
 
     # -- inference -----------------------------------------------------------------------
     def remove_background(self, img: Image.Image) -> Image.Image:
@@ -135,6 +136,18 @@ class Models:
                 logits = model(**inputs).logits
             up = torch.nn.functional.interpolate(logits, size=img.size[::-1], mode="bilinear", align_corners=False)
             return up.argmax(dim=1)[0].cpu().numpy().astype(np.uint8)
+
+    def try_on(self, person: Image.Image, garment: Image.Image, mask: np.ndarray) -> Image.Image:
+        """Person photo wearing the garment (both W x H RGB from tryon.fit; mask True = repaint)."""
+        with self.lock:
+            self.last_used = time.monotonic()
+            if self._tryon is None:
+                from .tryon import TryOn
+
+                self._tryon = TryOn(self.device)
+            out = self._tryon(person, garment, mask)
+            self.last_used = time.monotonic()
+            return out
 
     def embed_image(self, img: Image.Image) -> np.ndarray:
         import torch
@@ -177,6 +190,7 @@ class Models:
             self._clip = None
             self._seg = None
             self._garments = None
+            self._tryon = None
             self._text_cache.clear()
             gc.collect()
             if self._device == "cuda":

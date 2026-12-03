@@ -110,11 +110,19 @@ export interface QueueEntry {
 
 export const isWear = (e: QueueEntry) => e.kind === 'wear'
 
+/** The user's full-body photo for the virtual try-on. Lives on the phone (and in backups); sent only to try on. */
+export interface BodyPhoto {
+  id: 'me'
+  photo: Blob // JPEG/WebP, max 1536 px
+  updated_at: string
+}
+
 export const db = new Dexie('armario') as Dexie & {
   items: EntityTable<Item, 'id'>
   outfits: EntityTable<Outfit, 'id'>
   wearlogs: EntityTable<WearLog, 'id'>
   queue: EntityTable<QueueEntry, 'id'>
+  profile: EntityTable<BodyPhoto, 'id'>
 }
 
 db.version(1).stores({
@@ -124,6 +132,9 @@ db.version(1).stores({
 })
 db.version(2).stores({
   queue: 'id, status, created_at',
+})
+db.version(3).stores({
+  profile: 'id',
 })
 
 // Attributes the user can edit; edited ones are recorded in user_edited_fields.

@@ -42,4 +42,4 @@ def test_12mp_photo_under_budget(models, capsys):
 def test_release_frees_models(models):
     models.settings.model_idle_seconds = 0
     assert models.release_if_idle()
-    assert models.loaded == {"rembg": False, "clip": False, "seg": False, "garments": False}
+    assert models.loaded == {"rembg": False, "clip": False, "seg": False, "garments": False, "tryon": False}
