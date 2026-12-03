@@ -71,7 +71,7 @@ export function Scale({ value, onChange, labels }: { value: number; onChange: (v
             type="button"
             onClick={() => onChange(n)}
             className={`h-9 flex-1 rounded-lg border text-sm ${
-              n === value ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white'
+              n === value ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-stone-100'
             }`}
           >
             {n}
@@ -88,13 +88,13 @@ export function Scale({ value, onChange, labels }: { value: number; onChange: (v
 
 export const btn = 'rounded-full px-5 py-3 text-sm font-medium transition-transform active:scale-[0.98] disabled:opacity-40'
 export const btnPrimary = `${btn} bg-stone-900 text-white`
-export const btnSecondary = `${btn} border border-stone-300 bg-white`
+export const btnSecondary = `${btn} border border-stone-300 bg-stone-100`
 
 /** Page title in the display face; `aside` sits on the right (e.g. the settings link). */
 export function PageTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-end justify-between gap-3 pt-2 pb-1">
-      <h1 className="font-display text-[2.6rem] leading-none font-normal">{children}</h1>
+      <h1 className="font-display text-[2rem] leading-tight">{children}</h1>
       {aside}
     </div>
   )
@@ -119,10 +119,10 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return createPortal(
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
       <button aria-label="Cerrar" className="absolute inset-0 bg-stone-900/30" onClick={onClose} />
-      <div className="animate-sheet absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-xl overflow-y-auto rounded-t-3xl bg-white px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl">
+      <div className="animate-sheet absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-xl overflow-y-auto rounded-t-3xl bg-stone-100 px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-stone-300" />
         <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="font-display text-2xl">{title}</h2>
+          <h2 className="font-display text-xl">{title}</h2>
           <button className="text-sm text-stone-500 underline" onClick={onClose}>Listo</button>
         </div>
         {children}

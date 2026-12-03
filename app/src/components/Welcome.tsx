@@ -25,7 +25,7 @@ export default function Welcome() {
   return (
     <div className="animate-settle space-y-8 pt-4">
       <div className="space-y-3">
-        <h1 className="font-display text-[2.9rem] leading-[1.02]">Qué me pongo, resuelto en un momento.</h1>
+        <h1 className="font-display text-[2.2rem] leading-tight">Qué me pongo, resuelto en un momento.</h1>
         <p className="max-w-sm text-stone-600">
           Haz una foto a cada prenda y Armario te propone conjuntos que combinan. Tú solo dices si te gustan.
         </p>
@@ -34,7 +34,7 @@ export default function Welcome() {
       <ol className="space-y-6">
         <li className="flex gap-4">
           <span className="w-5 text-2xl leading-none font-light text-stone-400 tabular-nums">1</span>
-          <div className="flex-1 space-y-2">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="font-medium">Conecta con el PC</div>
             {connected ? (
               <p className="text-sm text-emerald-700">
@@ -48,7 +48,7 @@ export default function Welcome() {
                 </p>
                 <div className="flex gap-2">
                   <input
-                    className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm"
+                    className="min-w-0 flex-1 rounded-full border border-stone-300 bg-stone-100 px-4 py-2.5 text-sm"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="armario:…"
@@ -66,7 +66,7 @@ export default function Welcome() {
         </li>
         <li className="flex gap-4">
           <span className="w-5 text-2xl leading-none font-light text-stone-400 tabular-nums">2</span>
-          <div className="flex-1 space-y-2">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="font-medium">Fotografía tu ropa</div>
             <p className="text-sm text-stone-500">Una prenda por foto, extendida sobre la cama o colgada en una pared lisa. Puedes elegir muchas a la vez de la galería.</p>
             <Link to="/add" className={`${btnPrimary} inline-block`}>Añadir prendas</Link>

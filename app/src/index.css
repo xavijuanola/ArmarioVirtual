@@ -1,61 +1,52 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bodoni-moda/opsz.css";
-@import "@fontsource-variable/bodoni-moda/opsz-italic.css";
-@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/inter";
 
 /*
- * Armario look: a fashion-magazine page. Linen-grey paper, ink text, one oxblood accent.
- * The neutral scale (`stone`) and the accent (`emerald`, used for "selected / liked / ready") are remapped
+ * Armario look: clean product-catalog white. White page, garments on light grey tiles, near-black ink and buttons,
+ * green only for "liked / ready". The neutral scale (`stone`) and `white` (surface: cards, tiles, inputs) are remapped
  * here so every screen picks up the palette; dark mode swaps the same variables.
  */
 @theme {
-  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bodoni Moda Variable", "Didot", "Bodoni 72", serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-white: #faf8f5; /* card surface */
-  --color-stone-50: #f4f1ec;
-  --color-stone-100: #ece8e1; /* page */
-  --color-stone-200: #ddd6cc;
-  --color-stone-300: #cdc5ba;
-  --color-stone-400: #a2988e;
-  --color-stone-500: #81776e;
-  --color-stone-600: #675e57;
-  --color-stone-700: #4a433e;
-  --color-stone-800: #2d2825;
-  --color-stone-900: #1c1917; /* ink */
-
-  --color-emerald-50: #f4e7e8;
-  --color-emerald-500: #8c3340;
-  --color-emerald-600: #6b1e2a; /* oxblood */
-  --color-emerald-700: #5a1823;
-  --color-emerald-800: #47121b;
+  --color-white: #f4f4f5; /* surface: cards and garment tiles */
+  --color-stone-50: #f8f8f9;
+  --color-stone-100: #ffffff; /* page */
+  --color-stone-200: #e4e4e7;
+  --color-stone-300: #d4d4d8;
+  --color-stone-400: #a1a1aa;
+  --color-stone-500: #71717a;
+  --color-stone-600: #52525b;
+  --color-stone-700: #3f3f46;
+  --color-stone-800: #27272a;
+  --color-stone-900: #18181b; /* ink, primary buttons */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-white: #23201d;
-    --color-stone-50: #1d1a18;
-    --color-stone-100: #161412;
-    --color-stone-200: #34302c;
-    --color-stone-300: #48423d;
-    --color-stone-400: #6f6760;
-    --color-stone-500: #9a9087;
-    --color-stone-600: #b5aca3;
-    --color-stone-700: #cfc7be;
-    --color-stone-800: #e2dbd2;
-    --color-stone-900: #f1ece5;
+    --color-white: #1c1c1f;
+    --color-stone-50: #151517;
+    --color-stone-100: #0c0c0d;
+    --color-stone-200: #2a2a2e;
+    --color-stone-300: #3a3a3f;
+    --color-stone-400: #63636b;
+    --color-stone-500: #8e8e96;
+    --color-stone-600: #b0b0b7;
+    --color-stone-700: #cfcfd4;
+    --color-stone-800: #e4e4e7;
+    --color-stone-900: #f4f4f5;
 
-    --color-emerald-50: #3a1c21;
-    --color-emerald-500: #c77a86;
-    --color-emerald-600: #c06a77;
-    --color-emerald-700: #d68f9a;
-    --color-emerald-800: #e7b3bb;
+    --color-emerald-50: #10261b;
+    --color-emerald-600: #34c27a;
+    --color-emerald-700: #5ad394;
+    --color-emerald-800: #8fe3b6;
 
-    --color-amber-50: #352a17;
-    --color-amber-100: #46371c;
+    --color-amber-50: #2b2312;
+    --color-amber-100: #3a2f17;
     --color-amber-700: #e2b866;
     --color-amber-900: #f3dcae;
-    --color-sky-50: #182a33;
+    --color-sky-50: #13232b;
     --color-sky-800: #a9d4e8;
     --color-sky-900: #c6e3f1;
     --color-sky-950: #def0f8;
@@ -72,13 +63,13 @@ body {
   background: var(--color-stone-100);
   color: var(--color-stone-900);
   font-family: var(--font-sans);
-  font-feature-settings: "ss01", "cv11";
+  font-feature-settings: "cv11", "ss03";
 }
 
-/* Bodoni is a display face: big sizes only, with its high-contrast optical size. */
-.font-display { font-optical-sizing: auto; letter-spacing: -0.01em; }
+/* Titles: the same face, heavier and tighter. */
+.font-display { font-weight: 650; letter-spacing: -0.025em; }
 
-:focus-visible { outline: 2px solid var(--color-emerald-600); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-stone-900); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }

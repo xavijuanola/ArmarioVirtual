@@ -11,7 +11,7 @@ import { normalizedStyleScores } from '../engine/score'
 import { styleByName } from '../engine/styles'
 import { CATEGORIES, PALETTE, PALETTE_BY_NAME, PATTERNS, SEASONS, subcategoryLabel, type Category, type Season } from '../taxonomy'
 
-const select = 'min-w-0 rounded-full border border-stone-300 bg-white px-3 py-2.5 text-sm'
+const select = 'min-w-0 rounded-full border border-stone-300 bg-stone-100 px-3 py-2.5 text-sm'
 
 function searchText(it: Item): string {
   return [
@@ -99,7 +99,7 @@ export default function Wardrobe() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Buscar prenda…"
-          className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm"
+          className="min-w-0 flex-1 rounded-full border border-stone-300 bg-stone-100 px-4 py-2.5 text-sm"
         />
         <button
           onClick={() => setSheet(true)}

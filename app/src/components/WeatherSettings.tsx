@@ -29,7 +29,7 @@ export default function WeatherSettings() {
       ) : (
         <>
           <div className="flex gap-2">
-            <input className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ciudad o pueblo" aria-label="Ciudad" />
+            <input className="min-w-0 flex-1 rounded-full border border-stone-300 bg-stone-100 px-4 py-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ciudad o pueblo" aria-label="Ciudad" />
             <button className={btnSecondary} disabled={!name.trim()} onClick={() => run(async () => {
               const p = await findPlace(name)
               if (!p) throw new Error('No encuentro ese sitio')

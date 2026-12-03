@@ -116,7 +116,7 @@ export default function ItemForm({ value, onChange }: { value: ItemAttributes; o
           value={value.notes}
           onChange={(e) => set('notes', e.target.value)}
           rows={2}
-          className="w-full rounded-xl border border-stone-300 bg-white p-3 text-sm"
+          className="w-full rounded-xl border border-stone-300 bg-stone-100 p-3 text-sm"
           placeholder="Marca, talla, cómo queda…"
         />
       </Field>

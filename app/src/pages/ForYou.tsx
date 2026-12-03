@@ -19,7 +19,7 @@ import { PALETTE, PALETTE_BY_NAME, PATTERNS, subcategoryLabel } from '../taxonom
 
 const BATCH = 5
 // The look fills the screen but leaves the buttons visible above the tab bar.
-const CANVAS_H = 'aspect-auto h-[clamp(17rem,calc(100dvh-27.5rem),34rem)]'
+const CANVAS_H = 'aspect-auto h-[clamp(17rem,calc(100dvh-29.5rem),34rem)]'
 
 const verdict = (score: number) =>
   score >= 85 ? 'Combina muy bien' : score >= 70 ? 'Combina bien' : score >= 55 ? 'Puede funcionar' : 'Arriesgado'
@@ -209,7 +209,7 @@ export default function ForYou() {
       <header className="flex items-start justify-between pt-2">
         <div>
           <div className="text-sm text-stone-500">{hello}{who}.</div>
-          <h1 className="font-display text-[3.1rem] leading-[0.95] font-normal capitalize">
+          <h1 className="font-display text-[2.4rem] leading-tight capitalize">
             {weekday} {now.getDate()}
           </h1>
           {forecast && temperature === null && <div className="mt-1 text-sm text-stone-500">{forecast.min}–{forecast.max} °C</div>}
@@ -234,7 +234,7 @@ export default function ForYou() {
         {occasion && <span className="text-sm text-stone-500">{occasion}</span>}
         {locked.map((id) => byId.get(id)).filter(Boolean).map((i) => (
           <button key={i!.id} onClick={() => toggleLock(i!.id)} aria-label="Quitar prenda fijada"
-            className="flex items-center gap-1 rounded-full border border-stone-300 bg-white py-0.5 pr-2.5 pl-0.5 text-xs text-stone-600">
+            className="flex items-center gap-1 rounded-full border border-stone-300 bg-stone-100 py-0.5 pr-2.5 pl-0.5 text-xs text-stone-600">
             <BlobImage blob={i!.images.thumbnail} className="h-7 w-7 rounded-full object-contain" /> ✕
           </button>
         ))}
@@ -296,7 +296,7 @@ export default function ForYou() {
           </section>
           <label className="flex items-center gap-2">
             <span className="w-28 font-medium">Ocasión</span>
-            <input className="min-w-0 flex-1 rounded-full border border-stone-300 bg-white px-4 py-2" value={occasion} onChange={(e) => setOccasion(e.target.value)} placeholder="Cena, oficina…" />
+            <input className="min-w-0 flex-1 rounded-full border border-stone-300 bg-stone-100 px-4 py-2" value={occasion} onChange={(e) => setOccasion(e.target.value)} placeholder="Cena, oficina…" />
           </label>
         </div>
       </Sheet>
@@ -309,11 +309,11 @@ export default function ForYou() {
             </div>
           )}
           <SwipeCard key={top.signature} ref={card} onSwipe={(dir) => decide(top, dir)}>
-            <div className="animate-settle rounded-[2rem] bg-white p-2 shadow-[0_24px_48px_-28px_rgb(60_40_20/0.45)]">
+            <div className="animate-settle rounded-[1.75rem] border border-stone-200 bg-stone-100 p-2 shadow-[0_20px_40px_-30px_rgb(0_0_0/0.35)]">
               <div className="relative">
                 <OutfitCanvas items={top.item_ids.map((id) => byId.get(id)).filter((i): i is Item => !!i)} className={CANVAS_H} />
-                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between px-4 pb-3">
-                  <span className="font-display text-2xl italic">{styleByName(styles, top.style)?.label ?? top.style}</span>
+                <div className="flex items-baseline justify-between px-3 pt-2">
+                  <span className="font-display text-lg">{styleByName(styles, top.style)?.label ?? top.style}</span>
                   <span className="text-xs text-stone-500" title={`Puntuación ${top.result.score}/100`}>{verdict(top.result.score)}</span>
                 </div>
               </div>
@@ -322,13 +322,13 @@ export default function ForYou() {
                   Hace {idleDays(byId.get(top.forgottenId)!, todayISO())} días que no te pones {subcategoryLabel(byId.get(top.forgottenId)!.category, byId.get(top.forgottenId)!.subcategory).toLowerCase()}. ¿Y si hoy sí?
                 </p>
               )}
-              <button className="block w-full px-3 pt-2 pb-9 text-left text-sm leading-relaxed text-stone-600" onClick={() => setExpanded((e) => !e)}>
+              <button className="block w-full px-3 pt-1 pb-9 text-left text-sm leading-relaxed text-stone-600" onClick={() => setExpanded((e) => !e)}>
                 <span className={expanded ? '' : 'line-clamp-2'}>{top.explanation}</span>
               </button>
             </div>
           </SwipeCard>
           <div className="relative z-10 -mt-7 flex items-center justify-center gap-5">
-            <button aria-label="No me gusta" className="grid h-14 w-14 place-items-center rounded-full border border-stone-300 bg-white text-stone-600 transition-transform active:scale-90" onClick={() => card.current?.swipe(-1)}>
+            <button aria-label="No me gusta" className="grid h-14 w-14 place-items-center rounded-full border border-stone-300 bg-stone-100 text-stone-600 transition-transform active:scale-90" onClick={() => card.current?.swipe(-1)}>
               <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
             <button className={`${btnPrimary} px-6 py-4`} onClick={() => decide(top, 1, true)}>Me lo pongo hoy</button>

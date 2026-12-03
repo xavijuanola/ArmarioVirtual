@@ -82,13 +82,13 @@ export default function ItemDetail() {
   return (
     <div className="space-y-4">
       <button className="text-sm text-stone-500" onClick={() => navigate(-1)}>← Volver</button>
-      <BlobImage blob={item.images.cutout} className="max-h-96 w-full rounded-[1.75rem] bg-white object-contain p-4" />
+      <BlobImage blob={item.images.cutout} className="max-h-96 w-full rounded-3xl bg-white object-contain p-6" />
       <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => { replacePhoto(e.target.files?.[0]); e.target.value = '' }} />
       <div className="flex items-center gap-3 text-sm">
         <button className="underline disabled:opacity-50" disabled={rephoto === 'Procesando en el PC…'} onClick={() => photoInput.current?.click()}>Cambiar foto</button>
         {rephoto && <span className="text-stone-500">{rephoto}</span>}
       </div>
-      <h1 className="font-display text-[2.4rem] leading-none">{subcategoryLabel(item.category, item.subcategory)}</h1>
+      <h1 className="font-display text-[1.9rem] leading-tight">{subcategoryLabel(item.category, item.subcategory)}</h1>
       <div className="text-sm text-stone-500">
         Puesta {item.times_worn} {item.times_worn === 1 ? 'vez' : 'veces'}
         {item.last_worn && ` · última: ${item.last_worn}`} · añadida {item.created_at.slice(0, 10)}
@@ -106,7 +106,7 @@ export default function ItemDetail() {
           key={item.price ?? 'none'}
           inputMode="decimal"
           aria-label="Precio de compra"
-          className="w-24 rounded-full border border-stone-300 bg-white px-3 py-1.5"
+          className="w-24 rounded-full border border-stone-300 bg-stone-100 px-3 py-1.5"
           defaultValue={item.price ?? ''}
           placeholder="€"
           onBlur={(e) => {

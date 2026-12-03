@@ -71,7 +71,7 @@ export default function StatusPanel({ item }: { item: Item }) {
           </p>
           <label className="flex items-center gap-3">
             <span className="w-28 font-medium">Precio (opcional)</span>
-            <input inputMode="decimal" className="w-28 rounded-full border border-stone-300 bg-white px-4 py-2" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="€" aria-label="Precio de venta" />
+            <input inputMode="decimal" className="w-28 rounded-full border border-stone-300 bg-stone-100 px-4 py-2" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="€" aria-label="Precio de venta" />
           </label>
           <button className={`${btnPrimary} w-full`} onClick={async () => {
             await setStatus(item.id, { ...(st?.state === 'selling' ? st : { state: 'selling', since: today }), asking: parseEuros(amount) })
@@ -86,7 +86,7 @@ export default function StatusPanel({ item }: { item: Item }) {
         <div className="space-y-4 text-sm">
           <label className="flex items-center gap-3">
             <span className="w-28 font-medium">Precio final</span>
-            <input inputMode="decimal" className="w-28 rounded-full border border-stone-300 bg-white px-4 py-2" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="€" aria-label="Precio final" />
+            <input inputMode="decimal" className="w-28 rounded-full border border-stone-300 bg-stone-100 px-4 py-2" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="€" aria-label="Precio final" />
           </label>
           <button className={`${btnPrimary} w-full`} onClick={async () => {
             await setStatus(item.id, { ...(st ?? { since: today }), state: 'sold', sold_price: parseEuros(amount), sold_on: today })
